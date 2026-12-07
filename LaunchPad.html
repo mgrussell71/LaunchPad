@@ -70,7 +70,10 @@ body.has-bg #bgdim{opacity:var(--dim)}
 #foot .sep{margin:0 8px;opacity:.6}
 body.hdr-clock #greet .g1{display:none}
 body.hdr-clock #greet .gt{order:1;font:300 46px/1 var(--font-display);letter-spacing:-.01em}
-body.hdr-clock #greet .gdw{order:2}
+body.hdr-clock #greet .g2{align-items:stretch}
+body.hdr-clock #greet .gdw{order:2;justify-content:space-between}
+body.hdr-clock #greet .gd,body.hdr-clock #greet .gl{line-height:1;position:relative}
+body.hdr-clock #greet .gl{margin-top:0}
 body.hdr-clock #greet .gd{font-size:19px}
 body.hdr-clock #greet .g2{display:flex}
 #tabs{display:flex;gap:4px;margin-left:12px;overflow-x:auto;scrollbar-width:none}
@@ -227,7 +230,9 @@ input[type=date],input[type=time]{width:100%;padding:8px 10px;border-radius:var(
 
 /* quote / history */
 .qt{font:italic 300 19px/1.45 var(--font-display);margin:2px 0 10px}
-.qt::before{content:'\201C';font-size:34px;line-height:0;vertical-align:-12px;margin-right:2px;color:var(--accent)}
+.qt::before,.qt::after{font:normal 400 36px/0 Georgia,'Times New Roman',serif;vertical-align:-13px;color:var(--accent-text,var(--accent))}
+.qt::before{content:'\201C';margin-right:3px}
+.qt::after{content:'\201D';margin-left:3px}
 .qa{color:var(--muted);font-size:13px;text-align:right}
 .hist{display:flex;flex-direction:column;gap:2px}
 .hi{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;padding:5px 6px;border-radius:8px;align-items:start}
@@ -1367,7 +1372,7 @@ const TYPES = {
     actions: b => [iconBtn('refresh', 'New quote', () => { QUOTE_SESSION[b.id] = null; localStorage.removeItem(LS.cache + 'quote:' + b.id); render(); })],
     render(b) {
       const box = h('div', {});
-      const draw = q => { box.innerHTML = ''; box.append(h('div', {class: 'qt'}, q.quote), h('div', {class: 'qa'}, '— ' + (q.author || 'Unknown'))); };
+      const draw = q => { box.innerHTML = ''; box.append(h('div', {class: 'qt'}, String(q.quote || '').trim().replace(/^["“”']+|["“”']+$/g, '').trim()), h('div', {class: 'qa'}, '— ' + (q.author || 'Unknown'))); };
       const key = 'quote:' + b.id;
       let q = b.mode === 'open' ? QUOTE_SESSION[b.id] : (() => { const c = cacheGet(key, 864e5 * 2); return c && c.day === isoDay(midnight()) ? c.q : null; })();
       if (q) { draw(q); return box; }
@@ -1842,7 +1847,7 @@ const GEO_KEY = 'hp-geo2', GEO_TTL = 30 * 60e3;
 function showLocation(c) {
   const el = $('#greet .gl'); if (!el) return;
   if (!S.settings.showLocation || !c || !c.name) { el.hidden = true; el.textContent = ''; return; }
-  el.hidden = false; el.textContent = c.name;
+  el.hidden = false; el.textContent = c.name; requestAnimationFrame(() => tickClock());
   el.title = `Your browser’s location (${c.lat.toFixed(3)}, ${c.lon.toFixed(3)}), updated ${new Date(c.at).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'})}`;
 }
 async function placeName(lat, lon) {
@@ -1876,6 +1881,26 @@ function refreshLocation(force = false) {
 
 /* ---------- clocks + greeting ---------- */
 function validTz(tz) { if (!tz) return true; try { new Intl.DateTimeFormat(undefined, {timeZone: tz}); return true; } catch { return false; } }
+/* Large clock header: line the top of the date up with the top of the time, and the bottom of the
+   location up with the bottom of the time. Measured from the real glyphs, so it holds for any font. */
+const glyphCtx = document.createElement('canvas').getContext('2d');
+function glyphBox(el, sample) {
+  const t = el.firstChild; if (!t || !el.offsetParent) return null;
+  const r = document.createRange(); r.selectNodeContents(el); const box = r.getBoundingClientRect();
+  const cs = getComputedStyle(el); glyphCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const m = glyphCtx.measureText(sample || t.textContent), base = box.top + m.fontBoundingBoxAscent;
+  return {top: base - m.actualBoundingBoxAscent, base};
+}
+function alignClockHeader(on) {
+  const d = $('#greet .gd'), l = $('#greet .gl'), t = $('#greet .gt');
+  d.style.top = l.style.top = '';
+  if (!on) return;
+  const tb = glyphBox(t, '0123456789'), db = glyphBox(d, 'MTWFS0123456789');
+  if (tb && db) d.style.top = (tb.top - db.top).toFixed(1) + 'px';
+  const lb = !l.hidden && glyphBox(l);
+  if (tb && lb) l.style.top = (tb.base - lb.base).toFixed(1) + 'px';
+}
+document.fonts?.ready.then(() => tickClock());
 function tickClock() {
   const now = new Date(), hr = now.getHours();
   if (tickClock.day !== now.getDate()) { const first = tickClock.day == null; tickClock.day = now.getDate(); if (!first) { render(); return; } }
@@ -1885,6 +1910,7 @@ function tickClock() {
   $('#greet .g1').textContent = mode === 'greeting' ? g : (S.settings.title || 'Home');
   $('#greet .gd').textContent = now.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric', year: mode === 'clock' ? 'numeric' : undefined});
   $('#greet .gt').textContent = now.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+  alignClockHeader(mode === 'clock');
   $$('[data-tz]').forEach(el => { const tz = el.dataset.tz || undefined; el.textContent = now.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit', timeZone: tz}); });
   $$('[data-tzd]').forEach(el => { const tz = el.dataset.tzd || undefined; el.textContent = now.toLocaleDateString(undefined, {weekday: 'short', timeZone: tz}); });
 }
