@@ -1,0 +1,2193 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LaunchPad</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233b82f6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'/%3E%3C/svg%3E">
+<style>
+/* ===================================================================
+   THEME TOKENS — change these to restyle everything
+   =================================================================== */
+:root{
+  --accent:#3b82f6;
+  --radius:12px;
+  --radius-sm:8px;
+  --gap:16px;
+  --font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif;
+  --font-display:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Code","Cascadia Mono",Consolas,ui-monospace,monospace;
+  --dim:.35; --blur:0px;
+}
+html[data-theme=dark]{
+  --bg:#0f1115; --fg:#e6e8ec; --muted:#9aa3b2; --faint:#6b7382;
+  --card:rgba(26,29,35,.74); --card-solid:#1b1e24; --border:rgba(255,255,255,.08);
+  --hover:rgba(255,255,255,.07); --input:rgba(255,255,255,.06); --input-border:rgba(255,255,255,.12);
+  --shadow:0 8px 28px rgba(0,0,0,.38); --danger:#f87171; --ok:#4ade80; --warn:#fbbf24;
+  color-scheme:dark;
+}
+html[data-theme=light]{
+  --bg:#eef1f5; --fg:#1b1f24; --muted:#5d6675; --faint:#8a93a2;
+  --card:rgba(255,255,255,.8); --card-solid:#ffffff; --border:rgba(0,0,0,.08);
+  --hover:rgba(0,0,0,.05); --input:rgba(0,0,0,.035); --input-border:rgba(0,0,0,.14);
+  --shadow:0 8px 28px rgba(20,30,50,.12); --danger:#dc2626; --ok:#16a34a; --warn:#d97706;
+  color-scheme:light;
+}
+
+/* ===================================================================
+   BASE
+   =================================================================== */
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font:14px/1.45 var(--font);color:var(--fg);background:var(--bg);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+::selection{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+#bg{position:fixed;inset:-40px;z-index:-2;background-size:cover;background-position:center;filter:blur(var(--blur));
+  background-color:var(--bg);
+  background-image:radial-gradient(1100px 600px at 8% -10%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%),
+                   radial-gradient(900px 500px at 100% 110%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%);}
+#bgdim{position:fixed;inset:0;z-index:-1;background:var(--bg);opacity:0;pointer-events:none}
+body.has-bg #bgdim{opacity:var(--dim)}
+
+/* ===================================================================
+   TOP BAR
+   =================================================================== */
+#topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 24px;
+  background:color-mix(in srgb,var(--card-solid) 62%,transparent);backdrop-filter:blur(18px) saturate(150%);
+  border-bottom:1px solid var(--border)}
+#greet{display:flex;flex-direction:column;min-width:0}
+#greet .g1{font:600 17px/1.2 var(--font-display);white-space:nowrap}
+#greet .g2{color:var(--muted);font-size:16px;white-space:nowrap;display:flex;align-items:baseline;gap:12px}
+#greet .gd{order:1}
+#greet .gt{order:2;font:600 22px/1.1 var(--font-display);color:var(--fg);font-variant-numeric:tabular-nums}
+body.hdr-clock #greet .g1{display:none}
+body.hdr-clock #greet .gt{order:1;font:300 46px/1 var(--font-display);letter-spacing:-.01em}
+body.hdr-clock #greet .gd{order:2;font-size:19px}
+body.hdr-clock #greet .g2{display:flex}
+#tabs{display:flex;gap:4px;margin-left:12px;overflow-x:auto;scrollbar-width:none}
+.tab{border:0;background:transparent;padding:6px 12px;border-radius:999px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tab:hover{background:var(--hover);color:var(--fg)}
+.tab.on{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--fg);font-weight:600}
+.tab.add{color:var(--faint)}
+.spacer{flex:1}
+#filter{width:220px;padding:7px 10px 7px 32px;border-radius:999px;border:1px solid var(--input-border);background:var(--input);outline:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:10px center}
+#filter:focus{border-color:var(--accent)}
+.iconbtn{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:var(--radius-sm);border:0;background:transparent;cursor:pointer;color:var(--muted)}
+.iconbtn:hover{background:var(--hover);color:var(--fg)}
+.iconbtn.on{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--fg)}
+.iconbtn svg,.btn svg{width:18px;height:18px}
+#savebtn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--input);cursor:pointer;font-size:12.5px;color:var(--muted)}
+#savebtn .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+#savebtn.dirty{color:var(--fg);border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
+#savebtn.dirty .dot{background:var(--warn)}
+#savebtn.conflict .dot{background:var(--danger)}
+
+/* ===================================================================
+   BANNER / BOARD / BLOCKS
+   =================================================================== */
+#banner{margin:16px 24px 0;display:none;padding:10px 14px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--warn) 16%,var(--card-solid));border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);align-items:center;gap:10px}
+#banner.show{display:flex}
+#banner .msg{flex:1}
+#board{position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:8px;column-gap:16px;row-gap:0;padding:20px 24px 60px;max-width:1900px;margin:0 auto}
+.block{position:relative;z-index:2;margin-bottom:16px;background:var(--card);backdrop-filter:blur(16px) saturate(140%);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.block.collapsed{align-self:start}
+.block.dragging{z-index:40;opacity:.93;box-shadow:0 22px 60px rgba(0,0,0,.45);cursor:grabbing}
+.gcol{z-index:0;margin-bottom:16px;border-radius:6px;background:color-mix(in srgb,var(--accent) 10%,transparent);border:1px dashed color-mix(in srgb,var(--accent) 35%,transparent);pointer-events:none}
+.ghost{z-index:1;margin-bottom:16px;border-radius:var(--radius);border:2px dashed var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);pointer-events:none}
+.rz{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;display:none;z-index:3;touch-action:none;
+  background:linear-gradient(135deg,transparent 0 55%,var(--muted) 55% 62%,transparent 62% 72%,var(--muted) 72% 79%,transparent 79%)}
+body.editing .rz{display:block}
+body.editing .bh{cursor:grab;touch-action:none;user-select:none}
+.sizetag{position:absolute;right:22px;bottom:4px;font:11px var(--mono);color:var(--muted);display:none}
+.block.resizing .sizetag{display:block}
+.fillwrap{flex:1;display:flex;flex-direction:column;min-height:0;gap:6px}
+.frame.fill{flex:1;min-height:0;height:auto}
+.bh{display:flex;align-items:center;gap:6px;padding:10px 10px 4px 14px;min-height:38px}
+.bh h2{margin:0;font:600 13px/1.2 var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh .act{display:flex;gap:2px;opacity:0;transition:opacity .15s}
+.block:hover .bh .act,body.editing .bh .act{opacity:1}
+.bh .iconbtn{width:26px;height:26px}
+.bh .iconbtn svg{width:15px;height:15px}
+.grip{cursor:grab;color:var(--faint);display:none}
+body.editing .grip{display:inline-grid}
+.bb{padding:4px 14px 14px;min-width:0;flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.bb>*{flex:none}
+.bb>.notes,.bb>.fillwrap,.bb>.frame{flex:1}
+.block.collapsed .bb{display:none}
+.block.notitle .bh{display:none}
+body.editing .block.notitle .bh{display:flex;position:absolute;top:0;left:0;right:0;z-index:4;background:var(--card-solid);border-radius:var(--radius) var(--radius) 0 0;opacity:0;transition:opacity .15s}
+body.editing .block.notitle:hover .bh{opacity:.97}
+body.editing .block{outline:1px dashed color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:-1px}
+.block.drop-target{outline:2px solid var(--accent)!important;outline-offset:-2px}
+.addtile{display:grid;place-items:center;margin-bottom:16px;z-index:2;border:2px dashed #fca5a5;border-radius:var(--radius);background:rgba(220,38,38,.78);color:#fff;font:600 15px var(--font);cursor:pointer;box-shadow:0 8px 24px rgba(220,38,38,.35);backdrop-filter:blur(8px)}
+.addtile:hover{background:rgba(220,38,38,.95)}
+.addblock{display:none;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;border:0;background:#dc2626;color:#fff;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(220,38,38,.35)}
+.addblock:hover{background:#b91c1c}
+body.editing .addblock{display:inline-flex}
+
+/* links */
+.links.list{display:flex;flex-direction:column;gap:1px}
+.links.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:4px}
+.link{position:relative;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:var(--radius-sm);min-width:0}
+.link:hover{background:var(--hover)}
+.links.grid .link{flex-direction:column;gap:6px;padding:10px 4px 8px;text-align:center}
+.link .ic{width:20px;height:20px;flex:none;border-radius:5px;display:grid;place-items:center;font:700 11px var(--font);color:#fff;overflow:hidden}
+.links.grid .link .ic{width:34px;height:34px;border-radius:9px;font-size:15px}
+.link .ic img{width:100%;height:100%;object-fit:contain}
+.link .lb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.links.grid .link .lb{font-size:12px;width:100%}
+.link .x{position:absolute;top:2px;right:2px;display:none;width:20px;height:20px;border-radius:50%;border:0;background:var(--danger);color:#fff;cursor:pointer;font-size:12px;line-height:20px;padding:0}
+body.editing .link .x{display:block}
+body.editing .link{cursor:grab}
+.link.drop-before{box-shadow:inset 0 2px 0 var(--accent)}
+.links.grid .link.drop-before{box-shadow:inset 2px 0 0 var(--accent)}
+.link.hidden{display:none}
+.empty{color:var(--faint);font-size:12.5px;padding:14px 4px;text-align:center;border:1px dashed var(--border);border-radius:var(--radius-sm)}
+
+/* notes */
+.notes{width:100%;min-height:40px;resize:none;border:0;background:transparent;outline:none;line-height:1.55;padding:2px 0}
+.notes.mono{font-family:var(--mono);font-size:13px}
+.bb>.notesbox{flex:1}
+.notesbox{display:flex;flex-direction:column;min-height:0}
+.notesbox>.notes{flex:1}
+.notes-view{flex:1;min-height:40px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:2px 0;cursor:text;overflow:auto}
+.notes-view.mono{font-family:var(--mono);font-size:13px}
+.notes-view a{color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.notes-view .ph{color:var(--faint)}
+
+/* search */
+.search{display:flex;gap:8px;align-items:center}
+.search select{flex:none;max-width:140px}
+.search input{flex:1;min-width:0;font-size:16px;padding:11px 16px;border-radius:999px}
+.engines{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--border);background:transparent;border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted);cursor:pointer}
+.chip.on{border-color:var(--accent);color:var(--fg);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+
+/* feed */
+.feed{display:flex;flex-direction:column}
+.feed>a{display:block;padding:6px 6px;border-radius:6px}
+.feed>a:hover{background:var(--hover)}
+.feed .ft{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feed .fm{display:block;color:var(--faint);font-size:11.5px}
+.msg-muted{color:var(--muted);font-size:12.5px}
+
+/* weather / clocks */
+.wx{display:flex;align-items:center;gap:14px}
+.wx .big{font:300 40px/1 var(--font-display)}
+.wx .em{font-size:38px;line-height:1}
+.wxd{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px;text-align:center;font-size:12px;color:var(--muted)}
+.wxd b{display:block;color:var(--fg);font-weight:600}
+.clocks{display:grid;gap:8px}
+.clk{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.clk .t{font:600 20px/1.1 var(--font-display);font-variant-numeric:tabular-nums}
+.clk .l{color:var(--muted)}
+.clk .d{color:var(--faint);font-size:11.5px}
+
+/* events */
+.events{display:flex;flex-direction:column;gap:2px}
+.evsep{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);margin:8px 6px 2px}
+.evsep:first-child{margin-top:0}
+.ev{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 6px;border-radius:9px;cursor:pointer}
+.ev:hover{background:var(--hover)}
+.ev .dt{text-align:center;border-radius:8px;background:var(--input);border:1px solid var(--border);padding:3px 0 4px;line-height:1.05}
+.ev .dt .mo{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.ev .dt .dd{font:600 18px/1.1 var(--font-display)}
+.ev .dt .wd{font-size:9.5px;color:var(--muted)}
+.ev .tt b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .tt small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .ra{display:flex;align-items:center;gap:6px}
+.ev .tm{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.ev .ck{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--input-border);background:transparent;color:var(--muted);cursor:pointer;font-size:12px;line-height:1;padding:0}
+.ev .ck:hover{border-color:var(--ok);color:var(--ok)}
+.ev.today .dt{background:var(--accent);border-color:var(--accent);color:#fff}
+.ev.today .dt .mo,.ev.today .dt .wd{color:#fff}
+.ev.overdue .dt{border-color:var(--danger)}
+.ev.overdue .dt .mo,.ev.overdue small{color:var(--danger)}
+.evline{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid var(--border)}
+.evedit{border:1px solid var(--accent);border-radius:10px;padding:12px;margin:4px 0 10px;display:flex;flex-direction:column;gap:10px;background:var(--input)}
+.evedit .acts{display:flex;gap:8px;justify-content:flex-end}
+.evedit .acts .left{margin-right:auto}
+.evline.saved{animation:evsaved 1.6s ease}
+@keyframes evsaved{0%{background:color-mix(in srgb,var(--ok) 30%,transparent)}100%{background:transparent}}
+.evline .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evline.done .t{text-decoration:line-through;color:var(--faint)}
+input[type=date],input[type=time]{width:100%;padding:8px 10px;border-radius:var(--radius-sm);border:1px solid var(--input-border);background:var(--input);outline:none}
+
+/* quote / history */
+.qt{font:italic 300 19px/1.45 var(--font-display);margin:2px 0 10px}
+.qt::before{content:'\201C';font-size:34px;line-height:0;vertical-align:-12px;margin-right:2px;color:var(--accent)}
+.qa{color:var(--muted);font-size:13px;text-align:right}
+.hist{display:flex;flex-direction:column;gap:2px}
+.hi{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;padding:5px 6px;border-radius:8px;align-items:start}
+a.hi:hover{background:var(--hover)}
+.hi .yr{font:600 14px/1.3 var(--font-display);color:var(--accent);font-variant-numeric:tabular-nums;text-align:right}
+.hi .tx{font-size:13px;line-height:1.4}
+.hmore{display:block;margin-top:6px;font-size:12px;color:var(--muted);text-align:right}
+.hmore:hover{color:var(--fg)}
+
+/* spotify */
+.t-spotify .bb{padding:4px 10px 10px}
+.sprow{display:flex;gap:6px;margin-bottom:8px;flex:none}
+.sprow select{flex:1;min-width:0;padding:5px 8px;font-size:12.5px}
+.sprow .btn{padding:4px 10px}
+.spsaved{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto}
+.spsaved .row input{padding:6px 8px}
+.spotify-frame{flex:1;width:100%;min-height:80px;border:0;border-radius:12px;display:block;background:transparent}
+
+/* embed */
+.frame{width:100%;border:0;border-radius:var(--radius-sm);background:transparent;display:block}
+
+/* ===================================================================
+   FORMS / MODALS / TOAST
+   =================================================================== */
+input[type=text],input[type=url],input[type=number],input[type=search],select,textarea.f{width:100%;padding:8px 10px;border-radius:var(--radius-sm);border:1px solid var(--input-border);background:var(--input);outline:none}
+input:focus,select:focus,textarea.f:focus{border-color:var(--accent)}
+select option{background:var(--card-solid)}
+textarea.f{resize:vertical;min-height:90px;font-family:var(--mono);font-size:12.5px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:var(--radius-sm);border:1px solid var(--input-border);background:var(--input);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--danger)}
+.btn.sm{padding:5px 10px;font-size:12.5px}
+#overlay{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:6vh 16px;overflow:auto}
+#overlay.show{display:flex}
+.modal{width:min(620px,100%);background:var(--card-solid);border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.modal.wide{width:min(820px,100%)}
+.mh{display:flex;align-items:center;padding:16px 20px 8px}
+.mh h3{margin:0;flex:1;font:600 17px var(--font-display)}
+.mb{padding:8px 20px 4px;display:flex;flex-direction:column;gap:14px}
+.mf{display:flex;gap:8px;justify-content:flex-end;padding:14px 20px 18px}
+.mf .left{margin-right:auto}
+.fld{display:flex;flex-direction:column;gap:5px}
+.fld>label,.lbl{font-size:12px;font-weight:600;color:var(--muted)}
+.fld .hint{font-size:12px;color:var(--faint)}
+.row{display:flex;gap:10px;align-items:center}
+.row>*{flex:1}
+.row>.btn,.row>.iconbtn{flex:none}
+.sect{font:600 12px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-top:6px;padding-top:12px;border-top:1px solid var(--border)}
+.sect:first-child{border-top:0;padding-top:0;margin-top:0}
+.typegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.typecard{text-align:left;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--input);cursor:pointer}
+.typecard:hover{border-color:var(--accent)}
+.typecard b{display:block;margin-bottom:3px}
+.typecard span{color:var(--muted);font-size:12.5px}
+.qa-row{display:grid;grid-template-columns:22px 1fr 1.2fr 28px;gap:8px;align-items:center}
+.qa-row .u{color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spin{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.sw.on{border-color:var(--fg)}
+.kbd{font-family:var(--mono);font-size:11.5px;padding:1px 6px;border-radius:5px;border:1px solid var(--input-border);background:var(--input)}
+.help p{margin:0 0 8px}
+.help ul{margin:0 0 8px;padding-left:20px}
+.help code{font-family:var(--mono);font-size:12px;background:var(--input);padding:1px 5px;border-radius:4px}
+.bgprev{height:90px;border-radius:var(--radius-sm);background:var(--input) center/cover no-repeat;border:1px solid var(--border)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;transition:.2s;z-index:60;background:var(--card-solid);border:1px solid var(--border);box-shadow:var(--shadow);padding:10px 16px;border-radius:999px;pointer-events:none;max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+#dropzone{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:color-mix(in srgb,var(--accent) 12%,transparent);border:3px dashed var(--accent);font:600 20px var(--font-display);pointer-events:none}
+#dropzone.show{display:grid}
+
+@media (max-width:1100px){#filter{width:150px}}
+@media (max-width:820px){#board{grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:auto!important;padding:14px}
+  .block,.addtile{grid-column:1!important;grid-row:auto!important}.block{max-height:70vh}.gcol,.rz,.ghost{display:none!important}
+  .frame.fill{min-height:320px}.notes{min-height:160px}#greet .g2,#filter{display:none}#topbar{padding:10px 14px;flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="bgdim"></div>
+<header id="topbar">
+  <div id="greet"><span class="g1"></span><span class="g2"><span class="gd"></span><span class="gt"></span></span></div>
+  <nav id="tabs"></nav>
+  <div class="spacer"></div>
+  <input id="filter" type="search" placeholder="Find a link…  ( / )" autocomplete="off">
+  <button class="iconbtn" id="btn-add" title="Quick add links (paste a URL anywhere)"></button>
+  <button class="addblock" id="btn-addblock" title="Add a block">+ Block</button>
+  <button class="iconbtn" id="btn-edit" title="Edit layout (E)"></button>
+  <button class="iconbtn" id="btn-theme" title="Theme: auto / dark / light"></button>
+  <button id="savebtn" title=""><span class="dot"></span><span class="txt">Saved</span></button>
+  <button class="iconbtn" id="btn-settings" title="Settings"></button>
+  <button class="iconbtn" id="btn-help" title="Help and shortcuts (?)"></button>
+</header>
+<div id="banner"><span class="msg"></span></div>
+<main id="board"></main>
+<div id="overlay"></div>
+<div id="toast"></div>
+<div id="dropzone">Drop to add link</div>
+
+<!-- ===================================================================
+     CONFIG — written back by "Save". Edit by hand if you like (valid JSON).
+     =================================================================== -->
+<script type="application/json" id="hp-config">
+{
+ "version": 1,
+ "meta": {
+  "rev": "template",
+  "savedAt": null,
+  "savedBy": null
+ },
+ "settings": {
+  "title": "LaunchPad",
+  "theme": "auto",
+  "accent": "#3b82f6",
+  "bgImage": "",
+  "bgDim": 0.35,
+  "bgBlur": 0,
+  "columns": 4,
+  "favicons": true,
+  "relay": "",
+  "newTab": true,
+  "autosave": true,
+  "greeting": true,
+  "header": "greeting"
+ },
+ "pages": [
+  {
+   "id": "p-home",
+   "name": "Home",
+   "blocks": [
+    {
+     "id": "b-search",
+     "type": "search",
+     "title": "",
+     "span": 2,
+     "current": 0,
+     "engines": [
+      {
+       "name": "Google",
+       "url": "https://www.google.com/search?q=%s"
+      },
+      {
+       "name": "Bing",
+       "url": "https://www.bing.com/search?q=%s"
+      },
+      {
+       "name": "DuckDuckGo",
+       "url": "https://duckduckgo.com/?q=%s"
+      },
+      {
+       "name": "Claude",
+       "url": "https://claude.ai/new?q=%s"
+      },
+      {
+       "name": "YouTube",
+       "url": "https://www.youtube.com/results?search_query=%s"
+      },
+      {
+       "name": "Wikipedia",
+       "url": "https://en.wikipedia.org/w/index.php?search=%s"
+      }
+     ]
+    },
+    {
+     "id": "b-clocks",
+     "type": "clocks",
+     "title": "Clocks",
+     "span": 1,
+     "zones": [
+      {
+       "label": "Local",
+       "tz": ""
+      },
+      {
+       "label": "UTC",
+       "tz": "UTC"
+      },
+      {
+       "label": "London",
+       "tz": "Europe/London"
+      }
+     ]
+    },
+    {
+     "id": "b-quote",
+     "type": "quote",
+     "title": "Quote of the day",
+     "span": 1,
+     "mode": "daily",
+     "source": "online"
+    },
+    {
+     "id": "b-everyday",
+     "type": "links",
+     "title": "Everyday",
+     "span": 1,
+     "view": "grid",
+     "items": [
+      {
+       "id": "l1",
+       "title": "Gmail",
+       "url": "https://mail.google.com/"
+      },
+      {
+       "id": "l2",
+       "title": "Outlook",
+       "url": "https://outlook.live.com/"
+      },
+      {
+       "id": "l3",
+       "title": "Calendar",
+       "url": "https://calendar.google.com/"
+      },
+      {
+       "id": "l4",
+       "title": "YouTube",
+       "url": "https://www.youtube.com/"
+      },
+      {
+       "id": "l5",
+       "title": "Wikipedia",
+       "url": "https://www.wikipedia.org/"
+      },
+      {
+       "id": "l6",
+       "title": "Claude",
+       "url": "https://claude.ai/"
+      }
+     ]
+    },
+    {
+     "id": "b-work",
+     "type": "links",
+     "title": "Work",
+     "span": 1,
+     "view": "list",
+     "items": [
+      {
+       "id": "l10",
+       "title": "Microsoft 365",
+       "url": "https://www.office.com/"
+      },
+      {
+       "id": "l11",
+       "title": "Teams",
+       "url": "https://teams.microsoft.com/"
+      },
+      {
+       "id": "l12",
+       "title": "OneDrive",
+       "url": "https://onedrive.live.com/"
+      },
+      {
+       "id": "l13",
+       "title": "LinkedIn",
+       "url": "https://www.linkedin.com/"
+      },
+      {
+       "id": "l14",
+       "title": "GitHub",
+       "url": "https://github.com/"
+      }
+     ]
+    },
+    {
+     "id": "b-notes",
+     "type": "notes",
+     "title": "Notes",
+     "span": 1,
+     "mono": false,
+     "text": "Welcome to LaunchPad!\n\n• Press E to rearrange, resize and add blocks.\n• Paste a web address anywhere to add a link.\n• These notes save into the file — and links like https://github.com become clickable.\n\nSee the README for setup tips."
+    },
+    {
+     "id": "b-events",
+     "type": "events",
+     "title": "Upcoming",
+     "span": 1,
+     "days": 45,
+     "groups": true,
+     "overdue": true,
+     "events": []
+    },
+    {
+     "id": "b-weather",
+     "type": "weather",
+     "title": "Weather",
+     "span": 1,
+     "place": "",
+     "lat": null,
+     "lon": null,
+     "units": "F"
+    },
+    {
+     "id": "b-history",
+     "type": "history",
+     "title": "On this day",
+     "span": 2,
+     "kind": "selected",
+     "count": 6
+    }
+   ]
+  }
+ ],
+ "iconCache": {}
+}
+</script>
+
+<script>
+"use strict";
+/* Snapshot of the untouched page, used when downloading a copy (browsers without file write-back). */
+const PRISTINE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+const CFG_OPEN = '<script type="application/json" id="hp-config">';
+const CFG_CLOSE = '<\/script>';
+const LS = {
+  draft: 'hp-draft:' + location.pathname,
+  page: 'hp-page:' + location.pathname,
+  device: 'hp-device',
+  cache: 'hp-cache:'
+};
+const DEFAULT_SETTINGS = {title:'Home',theme:'auto',accent:'#3b82f6',bgImage:'',bgDim:.35,bgBlur:0,columns:4,favicons:true,relay:'',newTab:false,autosave:true,greeting:true,updates:'notify'};
+
+/* ---------- tiny helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const uid = () => Math.random().toString(36).slice(2, 10);
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v;
+    else if (k === 'value' || k === 'checked' || k === 'selected' || k === 'disabled') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(9)) { if (c == null || c === false) continue; el.append(c instanceof Node ? c : String(c)); }
+  return el;
+}
+const ICON = (() => {
+  const p = {
+    plus:'<path d="M12 5v14M5 12h14"/>',
+    edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    auto:'<circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
+    gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    help:'<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+    grip:'<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
+    trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+    chev:'<path d="m6 9 6 6 6-6"/>',
+    chevr:'<path d="m9 6 6 6-6 6"/>',
+    refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    open:'<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    x:'<path d="M18 6 6 18M6 6l12 12"/>',
+    list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'
+  };
+  const o = {};
+  for (const k in p) o[k] = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p[k]}</svg>`;
+  return o;
+})();
+const ico = (name) => { const s = h('span', {style:{display:'contents'}}); s.innerHTML = ICON[name]; return s.firstChild; };
+function iconBtn(name, title, onclick, cls = '') { return h('button', {class:'iconbtn ' + cls, title, type:'button', onclick}, ico(name)); }
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms); }
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const isTyping = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+
+/* ---------- URL helpers ---------- */
+const OK_PROTO = ['http:', 'https:', 'file:', 'mailto:', 'ftp:', 'ms-settings:', 'vscode:', 'onenote:', 'msteams:', 'ssh:', 'rdp:'];
+function normalizeUrl(s) {
+  s = (s || '').trim().replace(/^<|>$/g, '');
+  if (!s) return null;
+  if (/^[a-z]:\\/i.test(s) || s.startsWith('\\\\')) s = 'file:///' + s.replace(/\\/g, '/').replace(/^\/+/, '');
+  else if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) {
+    if (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/|$|\?|#)/.test(s) || /^localhost(:\d+)?/.test(s)) s = 'https://' + s; else return null;
+  }
+  return safeUrl(s);
+}
+function safeUrl(s) { try { const u = new URL(s); return OK_PROTO.includes(u.protocol) ? u.href : null; } catch { return null; } }
+const KNOWN = {github:'GitHub',youtube:'YouTube',linkedin:'LinkedIn',onedrive:'OneDrive',sharepoint:'SharePoint',office:'Office',microsoft:'Microsoft',azure:'Azure',google:'Google',reddit:'Reddit',amazon:'Amazon',chatgpt:'ChatGPT',openai:'OpenAI',claude:'Claude',anthropic:'Anthropic',dell:'Dell',terraform:'Terraform',hashicorp:'HashiCorp',powershellgallery:'PowerShell Gallery',stackoverflow:'Stack Overflow',outlook:'Outlook',teams:'Teams',aws:'AWS',gmail:'Gmail',facebook:'Facebook',wikipedia:'Wikipedia',netflix:'Netflix',spotify:'Spotify',dropbox:'Dropbox',slack:'Slack',zoom:'Zoom',salesforce:'Salesforce',servicenow:'ServiceNow',atlassian:'Atlassian',jira:'Jira',notion:'Notion',figma:'Figma',ebay:'eBay',paypal:'PayPal',homedepot:'Home Depot',lowes:"Lowe's",hnrss:'HN RSS',ycombinator:'Y Combinator',vmware:'VMware',broadcom:'Broadcom',ui:'UniFi',unifi:'UniFi',docs:'Docs',learn:'Learn',portal:'Portal',mail:'Mail',calendar:'Calendar',drive:'Drive',news:'News',status:'Status',admin:'Admin',entra:'Entra',intune:'Intune'};
+const cap = (s) => KNOWN[s.toLowerCase()] || (s.length <= 3 ? s.toUpperCase() : null) || s.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+function guessTitle(href) {
+  let u; try { u = new URL(href); } catch { return href; }
+  if (u.protocol === 'file:') return decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || 'File');
+  if (u.protocol === 'mailto:') return 'Email ' + decodeURIComponent(u.pathname);
+  const host = u.hostname.replace(/^www\d*\./, '');
+  if (/^[\d.]+$/.test(host) || host === 'localhost' || !host.includes('.')) return host + (u.port ? ':' + u.port : '') + (u.pathname.length > 1 ? u.pathname : '');
+  let labels = host.split('.');
+  const tld = labels.pop();
+  if (labels.length > 1 && tld.length === 2 && labels[labels.length - 1].length <= 3) labels.pop();
+  const main = labels.pop();
+  const subs = labels.filter(l => !/^(m|app|web|en|en-us|home)$/i.test(l)).reverse();
+  let name = [cap(main), ...subs.map(cap)].join(' ');
+  const segs = u.pathname.split('/').filter(Boolean)
+    .filter(s => !/^(en-us|en|us|index\.html?|default\.aspx|home)$/i.test(s))
+    .filter(s => s.length <= 32 && !/^[0-9a-f-]{12,}$/i.test(s) && !/^\d+$/.test(s))
+    .slice(0, 2).map(s => { try { return decodeURIComponent(s); } catch { return s; } });
+  if (segs.length) name += ' – ' + segs.join('/').replace(/\.(html?|aspx|php)$/i, '');
+  return name;
+}
+function hostOf(href) { try { return new URL(href).hostname; } catch { return ''; } }
+function colorFor(s) { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${x % 360} 55% 45%)`; }
+
+/* ---------- network (direct, then optional relay) ---------- */
+async function fetchWithTimeout(url, ms = 7000) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, {signal: c.signal, credentials: 'omit'}); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.text(); }
+  finally { clearTimeout(t); }
+}
+function relayUrl(target) {
+  const tpl = (S.settings.relay || '').trim(); if (!tpl) return null;
+  return tpl.includes('{url}') ? tpl.replace('{url}', encodeURIComponent(target)) : tpl + encodeURIComponent(target);
+}
+async function fetchText(url) {
+  try { return await fetchWithTimeout(url); } catch (e) { /* blocked by CORS or offline — try relay */ }
+  const r = relayUrl(url); if (!r) throw new Error('blocked');
+  let txt = await fetchWithTimeout(r, 12000);
+  if (/^\s*\{/.test(txt)) { try { const j = JSON.parse(txt); if (typeof j.contents === 'string') txt = j.contents; } catch {} }
+  return txt;
+}
+async function fetchTitle(url) {
+  if (!/^https?:/.test(url)) return null;
+  try {
+    const html = await fetchText(url);
+    const d = new DOMParser().parseFromString(html, 'text/html');
+    const t = d.querySelector('meta[property="og:title"]')?.content || d.querySelector('title')?.textContent || '';
+    const clean = t.replace(/\s+/g, ' ').trim();
+    return clean ? clean.slice(0, 90) : null;
+  } catch { return null; }
+}
+function cacheGet(k, maxAgeMs) { try { const v = JSON.parse(localStorage.getItem(LS.cache + k)); if (v && Date.now() - v.t < maxAgeMs) return v.d; } catch {} return null; }
+function cacheSet(k, d) { try { localStorage.setItem(LS.cache + k, JSON.stringify({t: Date.now(), d})); } catch {} }
+
+/* ===================================================================
+   SNAP-TO-GRID LAYOUT — 12 columns, 8px rows. Each block has pos {x,y,w,h}.
+   =================================================================== */
+const GC = 12, RH = 8, GAPY = 16;
+const pxToH = px => Math.max(4, Math.ceil((px + GAPY) / RH));
+const hToPx = hh => hh * RH - GAPY;
+function estimateH(b, w) {
+  const wpx = w * (1800 / GC); let px;
+  switch (b.type) {
+    case 'search': px = ((b.engines || []).length > 1 ? 96 : 60) + (b.title ? 36 : 0); break;
+    case 'links': { const n = Math.max(1, (b.items || []).length);
+      if (b.view === 'grid') { const per = Math.max(1, Math.floor((wpx - 28) / 88)); px = 52 + Math.ceil(n / per) * 80; } else px = 52 + n * 34; break; }
+    case 'notes': px = (b.height || 150) + 60; break;
+    case 'feed': px = 60 + (b.count || 8) * 44; break;
+    case 'weather': px = 236; break;
+    case 'spotify': px = (b.size === 'compact' ? 152 : 352) + (b.title ? 52 : 20); break;
+    case 'quote': px = 170; break;
+    case 'history': px = 70 + (b.count || 6) * 50; break;
+    case 'events': px = 52 + Math.min(Math.max((b.events || []).length, 2), 8) * 50; break;
+    case 'clocks': px = 52 + ((b.zones || []).length || 2) * 48; break;
+    case 'embed': px = (b.height || 320) + 64; break;
+    case 'html': px = (b.height || 240) + 58; break;
+    default: px = 160;
+  }
+  return pxToH(px);
+}
+const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+function firstFree(blocks, w, h, skip) {
+  for (let y = 0; y < 5000; y++) for (let x = 0; x <= GC - w; x++) {
+    const r = {x, y, w, h};
+    if (!blocks.some(o => o !== skip && o.pos && overlaps(r, o.pos))) return r;
+  }
+  return {x: 0, y: 0, w, h};
+}
+function validPos(p) { return p && [p.x, p.y, p.w, p.h].every(Number.isInteger) && p.x >= 0 && p.y >= 0 && p.w >= 1 && p.x + p.w <= GC && p.h >= 2; }
+/* give any block without a position one (old layouts, imports); deterministic so every device agrees */
+function layoutMissing(pg, oldCols = 4) {
+  const placed = pg.blocks.filter(b => validPos(b.pos));
+  for (const b of pg.blocks) {
+    if (validPos(b.pos)) continue;
+    const w = Math.max(1, Math.min(GC, Math.round((b.span || 1) * GC / (oldCols || 4))));
+    b.pos = firstFree(placed, w, estimateH(b, w)); placed.push(b);
+  }
+}
+function placeNew(pg, b, w) { w = Math.max(1, Math.min(GC, w || 3)); b.pos = firstFree(pg.blocks, w, estimateH(b, w), b); }
+/* push anything overlapping the moved block (and the knock-on effects) downward */
+function resolveCollisions(blocks, moved) {
+  const fixed = [moved];
+  const rest = blocks.filter(b => b !== moved).sort((a, b) => a.pos.y - b.pos.y || a.pos.x - b.pos.x);
+  for (const b of rest) {
+    let again = true;
+    while (again) { again = false; for (const f of fixed) if (overlaps(b.pos, f.pos)) { b.pos.y = f.pos.y + f.pos.h; again = true; } }
+    fixed.push(b);
+  }
+}
+/* close vertical gaps: slide every block up as far as it can go */
+function compact(pg) {
+  const done = [];
+  for (const b of [...pg.blocks].sort((a, c) => a.pos.y - c.pos.y || a.pos.x - c.pos.x)) {
+    while (b.pos.y > 0 && !done.some(d => overlaps({...b.pos, y: b.pos.y - 1}, d.pos))) b.pos.y--;
+    done.push(b);
+  }
+}
+function moveBlockToPage(b, from, to) {
+  if (from === to) return;
+  from.blocks = from.blocks.filter(x => x !== b); to.blocks.push(b);
+  b.pos = {...firstFree(to.blocks, b.pos.w, b.pos.h, b)};
+}
+function moveAllBlocks(from, to) {
+  const bottom = to.blocks.reduce((m, b) => Math.max(m, b.pos.y + b.pos.h), 0);
+  const top = from.blocks.reduce((m, b) => Math.min(m, b.pos.y), Infinity);
+  for (const b of from.blocks) { b.pos.y = b.pos.y - (isFinite(top) ? top : 0) + bottom; to.blocks.push(b); }
+  from.blocks = [];
+}
+function autoGrow(pg, b) { const need = estimateH(b, b.pos.w); if (need > b.pos.h) { b.pos.h = need; resolveCollisions(pg.blocks, b); } }
+function setPlace(el, p) { el.style.gridColumn = `${p.x + 1} / span ${p.w}`; el.style.gridRow = `${p.y + 1} / span ${p.h}`; }
+function boardMetrics() {
+  const bd = $('#board'), cs = getComputedStyle(bd), r = bd.getBoundingClientRect();
+  const pl = parseFloat(cs.paddingLeft), pr = parseFloat(cs.paddingRight), pt = parseFloat(cs.paddingTop);
+  const colW = (r.width - pl - pr - (GC - 1) * 16) / GC;
+  return {left: r.left + scrollX + pl, top: r.top + scrollY + pt, pitch: colW + 16};
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function dragSession(e, onMove, onEnd) {
+  e.preventDefault();
+  const sx = e.pageX, sy = e.pageY;
+  const mv = ev => { if (ev.clientY > innerHeight - 40) scrollBy(0, 14); else if (ev.clientY < 70) scrollBy(0, -14); onMove(ev.pageX - sx, ev.pageY - sy); };
+  const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); onEnd(); };
+  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+}
+function startMove(e, b, card) {
+  if (!editing || e.button !== 0 || e.target.closest('button,input,select,textarea,a')) return;
+  if (matchMedia('(max-width:820px)').matches) return;
+  const m = boardMetrics(), r0 = card.getBoundingClientRect();
+  const left0 = r0.left + scrollX, top0 = r0.top + scrollY;
+  const ghost = h('div', {class: 'ghost'}); setPlace(ghost, b.pos); $('#board').append(ghost);
+  card.classList.add('dragging');
+  const np = {...b.pos};
+  dragSession(e, (dx, dy) => {
+    card.style.transform = `translate(${dx}px, ${dy}px)`;
+    np.x = clamp(Math.round((left0 + dx - m.left) / m.pitch), 0, GC - np.w);
+    np.y = Math.max(0, Math.round((top0 + dy - m.top) / RH));
+    setPlace(ghost, np);
+  }, () => {
+    card.style.transform = ''; card.classList.remove('dragging'); ghost.remove();
+    if (np.x !== b.pos.x || np.y !== b.pos.y) { b.pos = np; resolveCollisions(page().blocks, b); commit(); }
+  });
+}
+function startResize(e, b, card) {
+  if (!editing || e.button !== 0) return;
+  e.stopPropagation();
+  const m = boardMetrics(), r0 = card.getBoundingClientRect(), tag = $('.sizetag', card);
+  const np = {...b.pos};
+  card.classList.add('resizing');
+  dragSession(e, (dx, dy) => {
+    np.w = clamp(Math.round((r0.width + dx + 16) / m.pitch), 1, GC - np.x);
+    np.h = Math.max(4, Math.round((r0.height + dy + GAPY) / RH));
+    setPlace(card, np); tag.textContent = `${np.w}/12 × ${hToPx(np.h)}px`;
+  }, () => {
+    card.classList.remove('resizing');
+    if (np.w !== b.pos.w || np.h !== b.pos.h) { b.pos = np; resolveCollisions(page().blocks, b); commit(); } else setPlace(card, b.pos);
+  });
+}
+
+/* ===================================================================
+   STATE + PERSISTENCE
+   =================================================================== */
+function readConfigFromText(text) {
+  const i = text.indexOf(CFG_OPEN); if (i < 0) return null;
+  const j = text.indexOf(CFG_CLOSE, i); if (j < 0) return null;
+  try { return JSON.parse(text.slice(i + CFG_OPEN.length, j)); } catch { return null; }
+}
+function serializeConfig(cfg) { return '\n' + JSON.stringify(cfg, null, 1).replace(/</g, '\\u003c') + '\n'; }
+function replaceConfigInText(text, cfg) {
+  const i = text.indexOf(CFG_OPEN); const j = text.indexOf(CFG_CLOSE, i);
+  return text.slice(0, i + CFG_OPEN.length) + serializeConfig(cfg) + text.slice(j);
+}
+/* Settings schema. Updates must NEVER drop user data: when a release changes the shape of the
+   settings, bump SCHEMA and add a step here that converts the old shape to the new one. */
+const SCHEMA = 1;
+const MIGRATIONS = {
+  // 2: cfg => { /* convert version-1 settings to version 2 here */ },
+};
+function normalize(cfg) {
+  cfg = cfg && typeof cfg === 'object' ? cfg : {};
+  for (let v = (+cfg.version || 1) + 1; v <= SCHEMA; v++) { try { MIGRATIONS[v]?.(cfg); } catch (e) { console.warn('Settings migration', v, 'failed', e); } }
+  cfg.version = SCHEMA;
+  cfg.meta = Object.assign({rev: 'initial', savedAt: null, savedBy: null}, cfg.meta);
+  cfg.settings = Object.assign({}, DEFAULT_SETTINGS, cfg.settings);
+  if (!cfg.iconCache || typeof cfg.iconCache !== 'object') cfg.iconCache = {};
+  if (!Array.isArray(cfg.pages) || !cfg.pages.length) cfg.pages = [{id: uid(), name: 'Home', blocks: []}];
+  for (const p of cfg.pages) { p.id ||= uid(); p.blocks ||= []; for (const b of p.blocks) { b.id ||= uid(); if (b.type === 'links') b.items ||= []; } layoutMissing(p, cfg.settings.columns); }
+  return cfg;
+}
+
+const embedded = normalize(JSON.parse(document.getElementById('hp-config').textContent));
+let S = embedded;               // live state
+let baseRev = embedded.meta.rev; // rev of the file we loaded / last saved
+let dirty = false, conflict = false, editing = false;
+let pageIdx = Math.max(0, Math.min(+localStorage.getItem(LS.page) || 0, S.pages.length - 1));
+let staleDraft = null;
+try {
+  const d = JSON.parse(localStorage.getItem(LS.draft) || 'null');
+  if (d && d.config) { if (d.baseRev === baseRev) { S = normalize(d.config); dirty = true; } else staleDraft = d; }
+} catch {}
+
+function deviceName() {
+  let n = localStorage.getItem(LS.device);
+  if (!n) {
+    const ua = navigator.userAgent; const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+    const os = /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : 'Linux';
+    n = `${br} on ${os}`;
+  }
+  return n;
+}
+const page = () => S.pages[pageIdx] || S.pages[0];
+function findBlock(id) { for (const p of S.pages) for (const b of p.blocks) if (b.id === id) return {page: p, block: b}; return null; }
+
+/* change tracking */
+const autosaveSoon = debounce(() => { if (S.settings.autosave) saveToFile({interactive: false}); }, 1500);
+function markDirty() {
+  dirty = true;
+  try { localStorage.setItem(LS.draft, JSON.stringify({baseRev, config: S, at: Date.now()})); } catch (e) { toast('Browser storage is full — save to file now'); }
+  updateSaveBtn(); autosaveSoon();
+}
+function commit() { markDirty(); render(); }
+
+/* ---------- File System Access: write settings back into this HTML file ---------- */
+const FSA = 'showOpenFilePicker' in window;
+const idb = {
+  db: null,
+  open() { return this.db ||= new Promise((res, rej) => { const r = indexedDB.open('hp-handles', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async get(k) { const db = await this.open(); return new Promise(res => { const r = db.transaction('h').objectStore('h').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); },
+  async set(k, v) { const db = await this.open(); return new Promise(res => { const t = db.transaction('h', 'readwrite'); t.objectStore('h').put(v, k); t.oncomplete = res; t.onerror = res; }); },
+  async del(k) { const db = await this.open(); return new Promise(res => { const t = db.transaction('h', 'readwrite'); t.objectStore('h').delete(k); t.oncomplete = res; t.onerror = res; }); }
+};
+const HKEY = 'self:' + location.pathname;
+let fileHandle = null;
+async function loadHandle() { if (!FSA) return null; try { fileHandle = await idb.get(HKEY) || null; } catch { fileHandle = null; } return fileHandle; }
+const myFileName = () => decodeURIComponent(location.pathname.split('/').pop() || 'HomePage.html');
+async function linkFile() {
+  try {
+    const [hnd] = await window.showOpenFilePicker({types: [{description: 'This home page (HTML)', accept: {'text/html': ['.html', '.htm']}}], multiple: false});
+    const txt = await (await hnd.getFile()).text();
+    if (!readConfigFromText(txt)) { toast("That file isn't a copy of this home page"); return null; }
+    if (hnd.name !== myFileName() && location.protocol === 'file:' && !(await confirmModal('Different file name', `You picked “${hnd.name}”, but this page is “${myFileName()}”. Link it anyway?`, 'Link anyway'))) return null;
+    fileHandle = hnd; await idb.set(HKEY, hnd); updateSaveBtn(); return hnd;
+  } catch (e) { if (e.name !== 'AbortError') toast('Could not link file: ' + e.message); return null; }
+}
+async function unlinkFile() { fileHandle = null; await idb.del(HKEY); updateSaveBtn(); toast('File unlinked in this browser'); }
+async function havePermission(interactive) {
+  if (!fileHandle) return false;
+  let p = await fileHandle.queryPermission({mode: 'readwrite'});
+  if (p === 'granted') return true;
+  if (!interactive) return false;
+  p = await fileHandle.requestPermission({mode: 'readwrite'});
+  return p === 'granted';
+}
+let saving = false;
+async function saveToFile({interactive = true, force = false} = {}) {
+  if (saving) return;
+  if (!FSA) { if (interactive) downloadCopy(); return; }
+  if (!fileHandle) { if (!interactive) { updateSaveBtn(); return; } if (!(await firstLinkPrompt())) return; }
+  if (!(await havePermission(interactive))) { updateSaveBtn(); return; }
+  saving = true; updateSaveBtn();
+  try {
+    const text = await (await fileHandle.getFile()).text();
+    const disk = readConfigFromText(text);
+    if (!disk) throw new Error("the linked file doesn't contain a config block");
+    if (!force && disk.meta?.rev !== baseRev) { conflict = true; saving = false; updateSaveBtn(); if (interactive) showConflict(disk); return; }
+    const rev = Date.now().toString(36) + '-' + uid().slice(0, 4);
+    S.meta = {rev, savedAt: new Date().toISOString(), savedBy: deviceName()};
+    S.iconCache = Object.assign({}, disk.iconCache || {}, S.iconCache || {}, ICONS);
+    const w = await fileHandle.createWritable(); await w.write(replaceConfigInText(text, S)); await w.close();
+    baseRev = rev; dirty = false; conflict = false; localStorage.removeItem(LS.draft);
+    if (interactive) toast('Saved to ' + fileHandle.name);
+  } catch (e) { toast('Save failed: ' + e.message, 5000); }
+  saving = false; updateSaveBtn();
+}
+async function firstLinkPrompt() {
+  const ok = await confirmModal('Link this page to its file',
+    h('div', {}, h('p', {}, 'To save changes back into the HTML file (so OneDrive syncs them everywhere), pick this same file once in this browser: ', h('b', {}, myFileName()), '.'),
+      h('p', {class: 'msg-muted'}, 'The browser will then ask to allow editing. Choose “Allow on every visit” if offered, and auto-save works silently from then on.')),
+    'Choose file…');
+  return ok ? !!(await linkFile()) : false;
+}
+function downloadCopy() {
+  const html = replaceConfigInText(PRISTINE, Object.assign({}, S, {iconCache: Object.assign({}, S.iconCache || {}, ICONS), meta: {rev: Date.now().toString(36), savedAt: new Date().toISOString(), savedBy: deviceName()}}));
+  const a = h('a', {href: URL.createObjectURL(new Blob([html], {type: 'text/html'})), download: myFileName()});
+  document.body.append(a); a.click(); a.remove();
+  toast('Downloaded an updated copy — replace the file in OneDrive with it', 5000);
+}
+function showConflict(disk) {
+  const when = disk.meta?.savedAt ? new Date(disk.meta.savedAt).toLocaleString() : 'recently';
+  modal('Changed on another device', h('div', {},
+    h('p', {}, `The file was saved by `, h('b', {}, disk.meta?.savedBy || 'another browser'), ` (${when}) after this page loaded.`),
+    h('p', {class: 'msg-muted'}, 'Keep yours to overwrite that version, or load theirs and drop the changes made here.')), [
+    h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
+    h('button', {class: 'btn', onclick: () => { localStorage.removeItem(LS.draft); location.reload(); }}, 'Load file version'),
+    h('button', {class: 'btn primary', onclick: () => { closeModal(); saveToFile({interactive: true, force: true}); }}, 'Keep mine')
+  ]);
+}
+/* When you come back to the tab, check whether OneDrive brought in a newer version */
+async function checkForExternalChange() {
+  if (!fileHandle || saving) return;
+  try {
+    if ((await fileHandle.queryPermission({mode: 'read'})) !== 'granted') return;
+    const disk = readConfigFromText(await (await fileHandle.getFile()).text());
+    if (disk && disk.meta?.rev !== baseRev) {
+      if (!dirty) showBanner(`Updated on ${disk.meta?.savedBy || 'another device'}.`, [h('button', {class: 'btn sm primary', onclick: () => location.reload()}, 'Reload')]);
+      else { conflict = true; updateSaveBtn(); showBanner('This file was also changed on another device.', [h('button', {class: 'btn sm primary', onclick: () => showConflict(disk)}, 'Resolve')]); }
+    }
+  } catch {}
+}
+function updateSaveBtn() {
+  const b = $('#savebtn'), t = $('.txt', b);
+  b.classList.toggle('dirty', dirty); b.classList.toggle('conflict', conflict);
+  if (saving) { t.textContent = 'Saving…'; return; }
+  if (conflict) { t.textContent = 'Conflict'; b.title = 'Click to resolve'; return; }
+  if (!dirty) { t.textContent = fileHandle ? 'Saved' : 'Up to date'; b.title = fileHandle ? `Linked to ${fileHandle.name}` : 'No unsaved changes'; return; }
+  t.textContent = FSA ? (fileHandle ? (S.settings.autosave ? 'Unsaved' : 'Save') : 'Save…') : 'Download';
+  b.title = FSA ? 'Changes are kept in this browser until saved to the file (Ctrl+S)' : 'This browser cannot write files — download an updated copy (Ctrl+S)';
+}
+function showBanner(msg, actions = []) {
+  const b = $('#banner'); b.innerHTML = '';
+  b.append(h('span', {class: 'msg'}, msg), ...actions, iconBtn('x', 'Dismiss', hideBanner));
+  b.classList.add('show');
+}
+function hideBanner() { $('#banner').classList.remove('show'); }
+
+/* ===================================================================
+   MODALS
+   =================================================================== */
+let modalOnClose = null;
+function modal(title, body, footer = [], opts = {}) {
+  const ov = $('#overlay'); ov.innerHTML = '';
+  const m = h('div', {class: 'modal' + (opts.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true'},
+    h('div', {class: 'mh'}, h('h3', {}, title), iconBtn('x', 'Close', closeModal)),
+    h('div', {class: 'mb'}, body),
+    footer.length ? h('div', {class: 'mf'}, footer) : null);
+  ov.append(m); ov.classList.add('show'); modalOnClose = opts.onClose || null;
+  setTimeout(() => (m.querySelector('[autofocus]') || m.querySelector('.mb input,.mb textarea,.mb select'))?.focus(), 30);
+  return m;
+}
+function closeModal() { $('#overlay').classList.remove('show'); $('#overlay').innerHTML = ''; const f = modalOnClose; modalOnClose = null; f && f(); }
+const modalOpen = () => $('#overlay').classList.contains('show');
+function confirmModal(title, body, okText = 'OK', danger = false) {
+  return new Promise(res => {
+    let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+    modal(title, typeof body === 'string' ? h('p', {}, body) : body, [
+      h('button', {class: 'btn', onclick: () => { fin(false); closeModal(); }}, 'Cancel'),
+      h('button', {class: 'btn ' + (danger ? 'danger' : 'primary'), onclick: () => { fin(true); closeModal(); }}, okText)
+    ], {onClose: () => fin(false)});
+  });
+}
+function promptModal(title, label, value = '') {
+  return new Promise(res => {
+    let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+    const inp = h('input', {type: 'text', value, autofocus: true, onkeydown: e => { if (e.key === 'Enter') { fin(inp.value.trim()); closeModal(); } }});
+    modal(title, h('div', {class: 'fld'}, h('label', {}, label), inp), [
+      h('button', {class: 'btn', onclick: () => { fin(null); closeModal(); }}, 'Cancel'),
+      h('button', {class: 'btn primary', onclick: () => { fin(inp.value.trim()); closeModal(); }}, 'OK')
+    ], {onClose: () => fin(null)});
+  });
+}
+const fld = (label, input, hint) => h('div', {class: 'fld'}, h('label', {}, label), input, hint ? h('div', {class: 'hint'}, hint) : null);
+
+/* ===================================================================
+   RENDERING
+   =================================================================== */
+function applyTheme() {
+  const st = S.settings;
+  const mode = st.theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : st.theme;
+  document.documentElement.dataset.theme = mode;
+  document.documentElement.style.setProperty('--accent', st.accent || '#3b82f6');
+  document.documentElement.style.setProperty('--dim', st.bgDim ?? .35);
+  document.documentElement.style.setProperty('--blur', (st.bgBlur || 0) + 'px');
+  const bg = $('#bg');
+  if (st.bgImage) { bg.style.backgroundImage = `url("${st.bgImage.replace(/"/g, '%22')}")`; document.body.classList.add('has-bg'); }
+  else { bg.style.backgroundImage = ''; document.body.classList.remove('has-bg'); }
+  document.title = st.title || 'Home';
+  $('#btn-theme').innerHTML = ICON[st.theme === 'auto' ? 'auto' : st.theme === 'dark' ? 'moon' : 'sun'];
+  $('#btn-theme').title = 'Theme: ' + st.theme + ' (click to change)';
+}
+function renderTabs() {
+  const t = $('#tabs'); t.innerHTML = '';
+  if (S.pages.length < 2 && !editing) return;
+  S.pages.forEach((p, i) => t.append(h('button', {class: 'tab' + (i === pageIdx ? ' on' : ''), title: editing ? 'Double-click to rename' : `Alt+${i + 1}`,
+    onclick: () => switchPage(i),
+    ondblclick: async () => { if (!editing) return; const n = await promptModal('Rename page', 'Page name', p.name); if (n) { p.name = n; commit(); } }}, p.name)));
+  if (editing) {
+    t.append(h('button', {class: 'tab add', title: 'Add page', onclick: async () => { const n = await promptModal('New page', 'Page name', 'Page ' + (S.pages.length + 1)); if (n) { S.pages.push({id: uid(), name: n, blocks: []}); pageIdx = S.pages.length - 1; commit(); } }}, '+ Page'));
+    if (S.pages.length > 1 && page().blocks.length) t.append(h('button', {class: 'tab add', title: 'Move every block on this page to another page', onclick: movePageDialog}, '⇢ Move blocks'));
+    if (S.pages.length > 1) t.append(h('button', {class: 'tab add', title: 'Delete this page', onclick: async () => { if (await confirmModal('Delete page', `Delete “${page().name}” and all its blocks?`, 'Delete', true)) { S.pages.splice(pageIdx, 1); pageIdx = 0; commit(); } }}, '− Page'));
+  }
+}
+function movePageDialog() {
+  const from = page();
+  const sel = h('select', {}, S.pages.filter(pg => pg !== from).map(pg => h('option', {value: pg.id}, pg.name)));
+  const del = h('input', {type: 'checkbox', checked: true, id: 'mvdel'});
+  modal(`Move all blocks from “${from.name}”`, [fld('Move to page', sel), h('label', {class: 'row', style: {justifyContent: 'flex-start', gap: '8px'}}, del, h('span', {}, `Delete the “${from.name}” page afterwards`))], [
+    h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
+    h('button', {class: 'btn primary', onclick: () => {
+      const to = S.pages.find(pg => pg.id === sel.value); if (!to) return;
+      const n = from.blocks.length; moveAllBlocks(from, to);
+      if (del.checked) S.pages = S.pages.filter(pg => pg !== from);
+      pageIdx = S.pages.indexOf(to); localStorage.setItem(LS.page, pageIdx);
+      closeModal(); commit(); toast(`Moved ${n} block${n > 1 ? 's' : ''} to ${to.name} — they’re below your existing blocks`);
+    }}, 'Move')]);
+}
+function switchPage(i) { pageIdx = i; localStorage.setItem(LS.page, i); render(); }
+function render() {
+  applyTheme(); renderTabs();
+  document.body.classList.toggle('editing', editing);
+  $('#btn-edit').classList.toggle('on', editing);
+  const board = $('#board'); board.innerHTML = '';
+  layoutMissing(page(), S.settings.columns);
+  const blocks = [...page().blocks].sort((a, b) => a.pos.y - b.pos.y || a.pos.x - b.pos.x);
+  const bottom = blocks.reduce((mx, b) => Math.max(mx, b.pos.y + b.pos.h), 0);
+  if (editing) for (let i = 0; i < GC; i++) { const c = h('div', {class: 'gcol'}); c.style.gridColumn = String(i + 1); c.style.gridRow = `1 / span ${bottom + 60}`; board.append(c); }
+  for (const b of blocks) board.append(renderBlock(b));
+  if (editing || !blocks.length) { const t = h('button', {class: 'addtile', onclick: addBlockDialog}, editing ? '+ Add block' : 'This page is empty — click to add a block'); setPlace(t, {x: 0, y: bottom, w: 3, h: 14}); board.append(t); }
+  applyFilter(); updateSaveBtn(); tickClock();
+}
+
+function renderBlock(b) {
+  const card = h('section', {class: `block t-${b.type}` + (b.collapsed ? ' collapsed' : '') + (!b.title ? ' notitle' : ''), 'data-id': b.id});
+  setPlace(card, b.pos);
+  const acts = h('div', {class: 'act'});
+  const type = TYPES[b.type] || TYPES.unknown;
+  if (type.actions) acts.append(...type.actions(b));
+  if (editing) acts.append(iconBtn('sliders', 'Block settings', () => blockEditor(b)), iconBtn('trash', 'Delete block', async () => {
+    if (await confirmModal('Delete block', `Delete “${b.title || type.label}”?`, 'Delete', true)) { page().blocks = page().blocks.filter(x => x !== b); commit(); }
+  }));
+  if (b.title) acts.append(iconBtn(b.collapsed ? 'chevr' : 'chev', b.collapsed ? 'Expand' : 'Collapse', () => { b.collapsed = !b.collapsed; commit(); }));
+  const grip = h('span', {class: 'iconbtn grip', title: 'Drag to move'}, ico('grip'));
+  const head = h('header', {class: 'bh', title: editing ? 'Drag to move' : null}, grip, h('h2', {title: b.title || ''}, b.title || (editing ? `(${type.label})` : '')), acts);
+  head.addEventListener('pointerdown', e => startMove(e, b, card));
+  card.append(head);
+  const body = h('div', {class: 'bb'});
+  try { body.append(type.render(b, card)); } catch (e) { body.append(h('div', {class: 'msg-muted'}, 'Block error: ' + e.message)); }
+  card.append(body);
+  if (editing) { const rz = h('span', {class: 'rz', title: 'Drag to resize'}); rz.addEventListener('pointerdown', e => startResize(e, b, card)); card.append(rz, h('span', {class: 'sizetag'})); }
+
+  /* drag & drop: links into links blocks */
+  card.addEventListener('dragover', e => {
+    const tps = e.dataTransfer.types;
+    if ((b.type === 'links' && (tps.includes('application/x-hp-link') || tps.includes('text/uri-list') || tps.includes('text/plain')))) {
+      e.preventDefault(); e.stopPropagation(); card.classList.add('drop-target');
+    }
+  });
+  card.addEventListener('dragleave', e => { if (!card.contains(e.relatedTarget)) card.classList.remove('drop-target'); });
+  card.addEventListener('drop', e => {
+    card.classList.remove('drop-target');
+    const dt = e.dataTransfer;
+    if (b.type !== 'links') return;
+    e.preventDefault(); e.stopPropagation();
+    const beforeEl = e.target.closest?.('.link'); const beforeId = beforeEl?.dataset.id || null;
+    const internal = dt.getData('application/x-hp-link');
+    if (internal) { moveLink(JSON.parse(internal), b, beforeId); return; }
+    const got = linksFromDataTransfer(dt);
+    if (got.length) addLinks(got, b, beforeId);
+  });
+  return card;
+}
+
+/* ---------- block types ---------- */
+const TYPES = {
+  links: {
+    label: 'Links', desc: 'Bookmarks as a list or icon grid. Drop or paste URLs onto it.',
+    make: () => ({title: 'Links', view: 'list', items: []}),
+    actions: b => [iconBtn('plus', 'Add links', () => quickAdd('', b.id)), b.items.length ? iconBtn('open', 'Open all in new tabs', () => openAll(b)) : null].filter(Boolean),
+    render(b) {
+      const list = h('div', {class: 'links ' + (b.view === 'grid' ? 'grid' : 'list')});
+      for (const l of b.items) list.append(linkEl(b, l));
+      if (!b.items.length) list.append(h('div', {class: 'empty'}, 'Drag a link or tab here, or press +'));
+      return list;
+    },
+    edit: b => [fld('Layout', h('select', {onchange: e => b.view = e.target.value}, h('option', {value: 'list', selected: b.view !== 'grid'}, 'List'), h('option', {value: 'grid', selected: b.view === 'grid'}, 'Icon grid')))]
+  },
+  search: {
+    label: 'Search box', desc: 'One box, several engines. Use %s in the URL for the query.',
+    make: () => ({title: '', current: 0, engines: [{name: 'Google', url: 'https://www.google.com/search?q=%s'}, {name: 'Bing', url: 'https://www.bing.com/search?q=%s'}]}),
+    render(b) {
+      b.current = Math.min(b.current || 0, Math.max(0, b.engines.length - 1));
+      const inp = h('input', {type: 'search', class: 'q', placeholder: `Search ${b.engines[b.current]?.name || ''}…`, autocomplete: 'off'});
+      const go = (e) => { e.preventDefault(); const q = inp.value.trim(); if (!q) return; const eng = b.engines[b.current]; if (!eng) return;
+        const url = eng.url.includes('%s') ? eng.url.replace('%s', encodeURIComponent(q)) : eng.url + encodeURIComponent(q);
+        openUrl(url, e.ctrlKey); };
+      const form = h('form', {class: 'search', onsubmit: go}, inp);
+      const chips = h('div', {class: 'engines'}, b.engines.map((en, i) => h('button', {type: 'button', class: 'chip' + (i === b.current ? ' on' : ''), onclick: () => {
+        b.current = i; $$('.chip', chips).forEach((c, j) => c.classList.toggle('on', j === i)); inp.placeholder = `Search ${en.name}…`; inp.focus(); markDirty(); }}, en.name)));
+      inp.addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && inp.value === '' && b.engines.length > 1) { e.preventDefault(); chips.children[(b.current + 1) % b.engines.length].click(); } });
+      return h('div', {}, form, b.engines.length > 1 ? chips : null);
+    },
+    edit: b => {
+      const ta = h('textarea', {class: 'f', value: b.engines.map(e => `${e.name} | ${e.url}`).join('\n'), oninput: e => {
+        b.engines = e.target.value.split('\n').map(l => l.split('|').map(s => s.trim())).filter(([n, u]) => n && u && safeUrl(u.replace('%s', 'x'))).map(([name, url]) => ({name, url})); }});
+      return [fld('Engines — one per line: Name | URL with %s', ta, 'Tip: Tab in an empty search box cycles engines.')];
+    }
+  },
+  notes: {
+    label: 'Live notes', desc: 'A scratchpad that saves into the file as you type.',
+    make: () => ({title: 'Notes', text: '', mono: false}),
+    render(b) {
+      /* Shown as text with clickable links; click anywhere else to edit. */
+      const save = debounce(() => markDirty(), 600);
+      const wrap = h('div', {class: 'notesbox'});
+      const view = h('div', {class: 'notes-view' + (b.mono ? ' mono' : ''), title: 'Click to edit · links open in a new tab'});
+      const ta = h('textarea', {class: 'notes' + (b.mono ? ' mono' : ''), value: b.text || '', placeholder: 'Type here…', spellcheck: 'true', style: {display: 'none'},
+        oninput: e => { b.text = e.target.value; save(); },
+        onkeydown: e => { if (e.key === 'Escape') ta.blur(); },
+        onblur: () => { if (ta.dataset.dirty === '1') { ta.dataset.dirty = ''; markDirty(); } showView(); }});
+      ta.addEventListener('input', () => { ta.dataset.dirty = '1'; });
+      const showView = () => { linkifyInto(view, b.text || ''); ta.style.display = 'none'; view.style.display = ''; };
+      const offsetAt = (x, y) => {
+        const r = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
+        if (!r || !view.contains(r.startContainer) || r.startContainer.parentElement?.classList.contains('ph')) return null;
+        let n = 0; const w = document.createTreeWalker(view, NodeFilter.SHOW_TEXT); let t;
+        while ((t = w.nextNode())) { if (t === r.startContainer) return n + r.startOffset; n += t.length; }
+        return null;
+      };
+      view.addEventListener('click', e => {
+        if (e.target.closest('a') || String(window.getSelection())) return;
+        const pos = offsetAt(e.clientX, e.clientY);
+        view.style.display = 'none'; ta.style.display = ''; ta.focus();
+        const p = pos == null ? ta.value.length : Math.min(pos, ta.value.length); ta.setSelectionRange(p, p);
+      });
+      showView(); wrap.append(view, ta); return wrap;
+    },
+    edit: b => [fld('Font', h('select', {onchange: e => b.mono = e.target.value === 'mono'}, h('option', {value: 'sans', selected: !b.mono}, 'Normal'), h('option', {value: 'mono', selected: !!b.mono}, 'Monospace (code)')))]
+  },
+  feed: {
+    label: 'RSS / Atom feed', desc: 'Latest headlines from a feed. Needs the site to allow it, or a relay.',
+    make: () => ({title: 'News', url: '', count: 8}),
+    actions: b => [iconBtn('refresh', 'Refresh', () => { cacheSet('feed:' + b.url, null); localStorage.removeItem(LS.cache + 'feed:' + b.url); render(); })],
+    render(b) {
+      const box = h('div', {class: 'feed'});
+      if (!b.url) { box.append(h('div', {class: 'msg-muted'}, 'No feed URL yet — open block settings.')); return box; }
+      const draw = (items) => { box.innerHTML = ''; if (!items.length) box.append(h('div', {class: 'msg-muted'}, 'No items in this feed.'));
+        items.slice(0, b.count || 8).forEach(it => { const href = safeUrl(it.link); box.append(h(href ? 'a' : 'div', {href, target: S.settings.newTab ? '_blank' : null, rel: 'noopener', title: it.title},
+          h('span', {class: 'ft'}, it.title), it.date ? h('span', {class: 'fm'}, relTime(it.date)) : null)); }); };
+      const cached = cacheGet('feed:' + b.url, 30 * 60e3);
+      if (cached) draw(cached);
+      else {
+        box.append(h('div', {class: 'msg-muted'}, h('span', {class: 'spin'}), ' Loading…'));
+        fetchText(b.url).then(txt => { const items = parseFeed(txt); cacheSet('feed:' + b.url, items); draw(items); })
+          .catch(() => { box.innerHTML = ''; box.append(h('div', {class: 'msg-muted'}, S.settings.relay
+            ? "Couldn't load this feed, even through the relay. Check the URL."
+            : "This site doesn't let pages read its feed directly. Add a relay in Settings → Network to load it."),
+            h('div', {style: {marginTop: '8px'}}, h('a', {href: b.url, target: '_blank', class: 'btn sm'}, 'Open feed'))); });
+      }
+      return box;
+    },
+    edit: b => [fld('Feed URL', h('input', {type: 'url', value: b.url, oninput: e => b.url = e.target.value.trim()})),
+      fld('Items to show', h('input', {type: 'number', min: 1, max: 30, value: b.count || 8, oninput: e => b.count = +e.target.value || 8}))]
+  },
+  weather: {
+    label: 'Weather', desc: 'Current conditions and 4-day outlook (Open-Meteo, no key).',
+    make: () => ({title: 'Weather', place: '', lat: null, lon: null, units: 'F'}),
+    render(b) {
+      const box = h('div', {});
+      if (b.lat == null) { box.append(h('div', {class: 'msg-muted'}, 'Set a location in block settings.')); return box; }
+      const f = b.units !== 'C';
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${b.lat}&longitude=${b.lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4${f ? '&temperature_unit=fahrenheit&wind_speed_unit=mph' : ''}`;
+      const draw = (d) => {
+        box.innerHTML = '';
+        const c = d.current, [em, txt] = wxCode(c.weather_code);
+        box.append(h('div', {class: 'wx'}, h('span', {class: 'em'}, em), h('div', {}, h('div', {class: 'big'}, Math.round(c.temperature_2m) + '°'),
+          h('div', {class: 'msg-muted'}, `${txt} · feels ${Math.round(c.apparent_temperature)}° · wind ${Math.round(c.wind_speed_10m)} ${f ? 'mph' : 'km/h'}`))),
+          h('div', {class: 'wxd'}, d.daily.time.map((t, i) => h('div', {title: wxCode(d.daily.weather_code[i])[1] + ` · ${d.daily.precipitation_probability_max?.[i] ?? 0}% precip`},
+            i === 0 ? 'Today' : new Date(t + 'T12:00').toLocaleDateString(undefined, {weekday: 'short'}),
+            h('div', {style: {fontSize: '18px', margin: '2px 0'}}, wxCode(d.daily.weather_code[i])[0]),
+            h('b', {}, Math.round(d.daily.temperature_2m_max[i]) + '°'), Math.round(d.daily.temperature_2m_min[i]) + '°'))),
+          b.place ? h('div', {class: 'msg-muted', style: {marginTop: '8px', fontSize: '11.5px'}}, b.place) : null);
+      };
+      const key = 'wx:' + url, cached = cacheGet(key, 20 * 60e3);
+      if (cached) draw(cached);
+      else { box.append(h('div', {class: 'msg-muted'}, h('span', {class: 'spin'}), ' Loading…'));
+        fetchWithTimeout(url).then(t => { const d = JSON.parse(t); cacheSet(key, d); draw(d); }).catch(() => { box.innerHTML = ''; box.append(h('div', {class: 'msg-muted'}, "Couldn't reach the weather service.")); }); }
+      return box;
+    },
+    edit: b => {
+      const q = h('input', {type: 'text', value: b.place || '', placeholder: 'City, e.g. Fishers'});
+      const res = h('div', {class: 'msg-muted'}, b.lat != null ? `Current: ${b.place} (${(+b.lat).toFixed(3)}, ${(+b.lon).toFixed(3)})` : '');
+      const look = async () => {
+        res.textContent = 'Looking up…';
+        try { const j = JSON.parse(await fetchWithTimeout(`https://geocoding-api.open-meteo.com/v1/search?count=5&name=${encodeURIComponent(q.value.split(',')[0].trim())}`));
+          res.innerHTML = ''; if (!j.results?.length) { res.textContent = 'No match.'; return; }
+          j.results.forEach(r => res.append(h('button', {type: 'button', class: 'chip', style: {margin: '2px'}, onclick: () => {
+            b.lat = r.latitude; b.lon = r.longitude; b.place = [r.name, r.admin1, r.country_code].filter(Boolean).join(', '); q.value = b.place; res.textContent = 'Selected: ' + b.place; }}, [r.name, r.admin1, r.country_code].filter(Boolean).join(', '))));
+        } catch { res.textContent = 'Lookup failed.'; }
+      };
+      q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); look(); } });
+      return [fld('Location', h('div', {class: 'row'}, q, h('button', {type: 'button', class: 'btn', onclick: look}, 'Look up')), null), res,
+        fld('Units', h('select', {onchange: e => b.units = e.target.value}, h('option', {value: 'F', selected: b.units !== 'C'}, '°F, mph'), h('option', {value: 'C', selected: b.units === 'C'}, '°C, km/h')))];
+    }
+  },
+  clocks: {
+    label: 'World clocks', desc: 'Times in the zones you work with.',
+    make: () => ({title: 'Clocks', zones: [{label: 'Local', tz: ''}, {label: 'UTC', tz: 'UTC'}]}),
+    render(b) {
+      return h('div', {class: 'clocks'}, b.zones.map(z => h('div', {class: 'clk'}, h('div', {}, h('div', {class: 'l'}, z.label), h('div', {class: 'd', 'data-tzd': z.tz || ''})),
+        h('div', {class: 't', 'data-tz': z.tz || ''}))));
+    },
+    edit: b => [fld('Zones — one per line: Label | IANA zone (blank = local)', h('textarea', {class: 'f', value: b.zones.map(z => `${z.label} | ${z.tz}`).join('\n'), oninput: e => {
+      b.zones = e.target.value.split('\n').map(l => l.split('|').map(s => s.trim())).filter(([l]) => l).map(([label, tz = '']) => ({label, tz: validTz(tz) ? tz : ''})); }}),
+      'Examples: America/New_York, Europe/London, Asia/Kolkata, Australia/Sydney')]
+  },
+  embed: {
+    label: 'Web widget (embed URL)', desc: 'Show a page in a frame — calendars, dashboards, status pages.',
+    make: () => ({title: 'Widget', url: '', height: 320}),
+    render(b) {
+      const u = safeUrl(b.url);
+      if (!u) return h('div', {class: 'msg-muted'}, 'Set an embed URL in block settings.');
+      return h('div', {class: 'fillwrap'}, h('iframe', {class: 'frame fill', src: u, loading: 'lazy', referrerpolicy: 'no-referrer', allow: 'fullscreen'}),
+        editing ? h('div', {class: 'msg-muted', style: {marginTop: '6px'}}, 'Blank? That site refuses to be framed — look for its “embed” link instead.') : null);
+    },
+    edit: b => [fld('URL', h('input', {type: 'url', value: b.url, oninput: e => b.url = e.target.value.trim()}), 'Many sites block framing. Use their official embed URL (e.g. Google Calendar “Integrate calendar”, YouTube /embed/, Power BI “Publish to web”).')]
+  },
+  html: {
+    label: 'HTML snippet widget', desc: 'Paste a third-party widget embed code. Runs sandboxed.',
+    make: () => ({title: 'Widget', html: '', height: 240}),
+    render(b) {
+      if (!b.html) return h('div', {class: 'msg-muted'}, 'Paste an embed snippet in block settings.');
+      const cs = getComputedStyle(document.documentElement);
+      const doc = `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;background:transparent;color:${cs.getPropertyValue('--fg')};font:14px ${cs.getPropertyValue('--font')};color-scheme:${document.documentElement.dataset.theme}}a{color:${cs.getPropertyValue('--accent')}}</style></head><body>${b.html}</body></html>`;
+      return h('iframe', {class: 'frame fill', sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms', srcdoc: doc});
+    },
+    edit: b => [fld('HTML / embed code', h('textarea', {class: 'f', value: b.html || '', style: {minHeight: '160px'}, oninput: e => b.html = e.target.value}), 'Runs in an isolated sandbox: it can show content and open links, but cannot read this page or your settings.')]
+  },
+  events: {
+    label: 'Upcoming events', desc: 'Birthdays, anniversaries and reminders as a dated list.',
+    make: () => ({title: 'Upcoming', days: 45, groups: true, overdue: true, events: []}),
+    actions: b => [iconBtn('plus', 'Add event', () => eventEditor(b, null)), iconBtn('list', 'All events / bulk add', () => allEventsDialog(b))],
+    render(b) {
+      const today = midnight(), horizon = Math.max(1, +b.days || 45), rows = [];
+      for (const ev of b.events || []) {
+        if (ev.done) continue;
+        const occ = nextOcc(ev, today); if (!occ) continue;
+        const n = dayDiff(today, occ);
+        if (n < 0 && !(ev.repeat === 'once' && ev.kind === 'reminder' && b.overdue !== false)) continue;
+        if (n > horizon) continue;
+        rows.push({ev, occ, n});
+      }
+      rows.sort((a, c) => a.n - c.n || (a.ev.time || '').localeCompare(c.ev.time || '') || a.ev.title.localeCompare(c.ev.title));
+      const box = h('div', {class: 'events'});
+      if (!rows.length) box.append(h('div', {class: 'empty', style: {cursor: 'pointer'}, onclick: () => eventEditor(b, null)},
+        (b.events || []).length ? `Nothing in the next ${horizon} days.` : 'Add birthdays, anniversaries and reminders with +'));
+      let grp = null;
+      for (const r of rows) {
+        const g = r.n < 0 ? 'Overdue' : r.n === 0 ? 'Today' : r.n <= 7 ? 'Next 7 days' : r.n <= 31 ? 'Next 30 days' : 'Later';
+        if (b.groups !== false && g !== grp) { box.append(h('div', {class: 'evsep'}, g)); grp = g; }
+        box.append(evRow(b, r));
+      }
+      return box;
+    },
+    edit: b => [h('div', {class: 'row'},
+        fld('Show the next … days', h('input', {type: 'number', min: 1, max: 400, value: b.days || 45, oninput: e => b.days = Math.max(1, +e.target.value || 45)})),
+        fld('Headings', h('select', {onchange: e => b.groups = e.target.value === '1'}, h('option', {value: '1', selected: b.groups !== false}, 'Today / Next 7 days / …'), h('option', {value: '0', selected: b.groups === false}, 'None')))),
+      fld('Past-due one-time reminders', h('select', {onchange: e => b.overdue = e.target.value === '1'}, h('option', {value: '1', selected: b.overdue !== false}, 'Keep showing until checked off'), h('option', {value: '0', selected: b.overdue === false}, 'Hide once the date passes'))),
+      h('div', {class: 'hint msg-muted'}, `${(b.events || []).length} event(s) stored. Use the list icon on the block to see them all or bulk-add.`)]
+  },
+  quote: {
+    label: 'Quote of the day', desc: 'A random quote, from the web when online or a built-in list when not.',
+    make: () => ({title: 'Quote of the day', mode: 'daily', source: 'online'}),
+    actions: b => [iconBtn('refresh', 'New quote', () => { QUOTE_SESSION[b.id] = null; localStorage.removeItem(LS.cache + 'quote:' + b.id); render(); })],
+    render(b) {
+      const box = h('div', {});
+      const draw = q => { box.innerHTML = ''; box.append(h('div', {class: 'qt'}, q.quote), h('div', {class: 'qa'}, '— ' + (q.author || 'Unknown'))); };
+      const key = 'quote:' + b.id;
+      let q = b.mode === 'open' ? QUOTE_SESSION[b.id] : (() => { const c = cacheGet(key, 864e5 * 2); return c && c.day === isoDay(midnight()) ? c.q : null; })();
+      if (q) { draw(q); return box; }
+      const keep = q => { if (b.mode === 'open') QUOTE_SESSION[b.id] = q; else cacheSet(key, {day: isoDay(midnight()), q}); draw(q); };
+      const builtin = () => BUILTIN_QUOTES[Math.floor(Math.random() * BUILTIN_QUOTES.length)];
+      if (b.source === 'builtin' || !navigator.onLine) { keep(builtin()); return box; }
+      box.append(h('div', {class: 'msg-muted'}, h('span', {class: 'spin'}), ' Finding a quote…'));
+      fetchText('https://dummyjson.com/quotes/random').then(t => { const j = JSON.parse(t); if (!j.quote) throw 0; keep({quote: j.quote, author: j.author}); })
+        .catch(() => keep(builtin()));
+      return box;
+    },
+    edit: b => [h('div', {class: 'row'},
+      fld('New quote', h('select', {onchange: e => b.mode = e.target.value}, h('option', {value: 'daily', selected: b.mode !== 'open'}, 'Once a day'), h('option', {value: 'open', selected: b.mode === 'open'}, 'Every time the page opens'))),
+      fld('Source', h('select', {onchange: e => b.source = e.target.value}, h('option', {value: 'online', selected: b.source !== 'builtin'}, 'Online (DummyJSON), built-in when offline'), h('option', {value: 'builtin', selected: b.source === 'builtin'}, 'Built-in list only'))))]
+  },
+  history: {
+    label: 'On this day', desc: 'Events from history on today’s date, from Wikipedia.',
+    make: () => ({title: 'On this day', kind: 'selected', count: 6}),
+    actions: b => [iconBtn('refresh', 'Show a different set', () => { HIST_SEED[b.id] = (HIST_SEED[b.id] || 0) + 1; render(); })],
+    render(b) {
+      const box = h('div', {class: 'hist'});
+      const now = new Date(), mm = pad2(now.getMonth() + 1), dd = pad2(now.getDate()), kind = b.kind || 'selected';
+      const key = `hist:${kind}:${mm}${dd}`;
+      const dayName = now.toLocaleDateString('en-US', {month: 'long', day: 'numeric'}).replace(' ', '_');
+      const draw = items => {
+        box.innerHTML = '';
+        if (!items.length) { box.append(h('div', {class: 'msg-muted'}, 'Nothing listed for today.')); return; }
+        let pick = items.slice();
+        const seed = (+mm * 31 + +dd) * 7 + (HIST_SEED[b.id] || 0);
+        let x = seed; const rnd = () => (x = (x * 9301 + 49297) % 233280) / 233280;
+        for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
+        pick = pick.slice(0, Math.max(1, +b.count || 6)).sort((a, c) => (c.year || 0) - (a.year || 0));
+        for (const it of pick) {
+          const href = safeUrl(it.url || '');
+          box.append(h(href ? 'a' : 'div', {class: 'hi', href, target: href ? '_blank' : null, rel: 'noopener', title: it.page || ''},
+            h('span', {class: 'yr'}, it.year != null ? (it.year < 0 ? `${-it.year} BC` : it.year) : '★'), h('span', {class: 'tx'}, it.text)));
+        }
+        box.append(h('a', {class: 'hmore', href: `https://en.wikipedia.org/wiki/${dayName}`, target: '_blank', rel: 'noopener'}, `More on Wikipedia: ${dayName.replace('_', ' ')} →`));
+      };
+      const cached = cacheGet(key, 864e5);
+      if (cached) { draw(cached); return box; }
+      box.append(h('div', {class: 'msg-muted'}, h('span', {class: 'spin'}), ' Loading…'));
+      const parse = t => (JSON.parse(t)[kind] || []).map(e => ({year: e.year, text: e.text,
+        url: e.pages?.[0]?.content_urls?.desktop?.page, page: e.pages?.[0]?.titles?.normalized}));
+      fetchText(`https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/${kind}/${mm}/${dd}`)
+        .catch(() => fetchText(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/${kind}/${mm}/${dd}`))
+        .then(t => { const items = parse(t); cacheSet(key, items); draw(items); })
+        .catch(() => { box.innerHTML = ''; box.append(h('div', {class: 'msg-muted'}, navigator.onLine ? "Couldn't reach Wikipedia right now." : 'Offline — this block needs the internet.'),
+          h('a', {class: 'hmore', href: `https://en.wikipedia.org/wiki/${dayName}`, target: '_blank', rel: 'noopener'}, 'Open today on Wikipedia →')); });
+      return box;
+    },
+    edit: b => [h('div', {class: 'row'},
+      fld('Show', h('select', {onchange: e => b.kind = e.target.value}, [['selected', 'Highlights (curated)'], ['events', 'All events'], ['births', 'Births'], ['deaths', 'Deaths'], ['holidays', 'Holidays & observances']].map(([v, l]) => h('option', {value: v, selected: (b.kind || 'selected') === v}, l)))),
+      fld('How many', h('input', {type: 'number', min: 1, max: 20, value: b.count || 6, oninput: e => b.count = Math.max(1, +e.target.value || 6)}))),
+      h('div', {class: 'hint msg-muted'}, 'A new set is picked each day; the refresh icon shows a different set.')]
+  },
+  spotify: {
+    label: 'Spotify player', desc: 'Spotify’s own player for a playlist, album, track, artist or podcast.',
+    make: () => ({title: 'Spotify', url: '', size: 'standard', dark: false}),
+    actions: b => { const u = spotifyOpenUrl(b.url); return u ? [iconBtn('open', 'Open in Spotify', () => window.open(u, '_blank', 'noopener'))] : []; },
+    render(b) {
+      rememberSpotify(b);
+      const src = spotifyEmbedUrl(b.url, b.dark);
+      const cur = parseSpotify(b.url);
+      const pick = h('select', {title: 'Your saved Spotify shares', onchange: e => { const it = b.saved[+e.target.value]; if (it) { b.url = `https://open.spotify.com/${it.type}/${it.id}`; commit(); } }},
+        (b.saved || []).map((it, i) => h('option', {value: i, selected: cur && it.type === cur.type && it.id === cur.id}, spotifyLabel(it))));
+      const add = h('button', {class: 'btn', type: 'button', title: 'Paste another Spotify link', onclick: async () => {
+        const v = await promptModal('Add a Spotify share', 'Paste a Spotify link (Share → Copy link)', '');
+        if (!v) return; if (!parseSpotify(v)) { toast('That doesn’t look like a Spotify link'); return; }
+        b.url = v.trim(); commit(); }}, '+ Add');
+      const wrap = h('div', {class: 'fillwrap'}, h('div', {class: 'sprow'}, (b.saved || []).length ? pick : h('span', {class: 'msg-muted', style: {flex: 1}}, 'No saved shares yet'), add));
+      if (!src) { wrap.append(h('div', {class: 'msg-muted'}, 'Paste a Spotify share link with + Add (in Spotify: Share → Copy link).')); return wrap; }
+      wrap.append(h('iframe', {class: 'spotify-frame', src, loading: 'lazy', title: 'Spotify player',
+        allow: 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'}));
+      return wrap;
+    },
+    edit: b => {
+      const info = h('div', {class: 'hint msg-muted'});
+      const check = () => { const m = parseSpotify(b.url); info.textContent = !b.url ? '' : m ? `Found: ${m.type} ✓` : 'That doesn’t look like a Spotify link.'; };
+      const inp = h('input', {type: 'url', value: b.url || '', placeholder: 'https://open.spotify.com/playlist/…', oninput: e => { b.url = e.target.value.trim(); check(); }});
+      check();
+      const sizeSel = h('select', {onchange: e => { b.size = e.target.value; b.pos.h = estimateH(b, b.pos.w); }},
+        h('option', {value: 'compact', selected: b.size === 'compact'}, 'Compact bar (152px)'),
+        h('option', {value: 'standard', selected: b.size !== 'compact'}, 'Standard with track list (352px)'));
+      const list = h('div', {class: 'spsaved'});
+      const drawList = () => { list.innerHTML = '';
+        if (!(b.saved || []).length) { list.append(h('div', {class: 'msg-muted'}, 'Shares you add are remembered here.')); return; }
+        b.saved.forEach((it, i) => list.append(h('div', {class: 'row'},
+          h('input', {type: 'text', value: it.name || '', placeholder: spotifyLabel(it), oninput: e => { it.name = e.target.value.trim() || null; it.custom = !!it.name; }}),
+          h('button', {class: 'btn sm', type: 'button', title: 'Play this one', onclick: () => { b.url = `https://open.spotify.com/${it.type}/${it.id}`; inp.value = b.url; check(); }}, 'Play'),
+          h('button', {class: 'btn sm danger', type: 'button', title: 'Forget this share', onclick: () => { b.saved.splice(i, 1); drawList(); }}, '×')))); };
+      drawList();
+      return [fld('Spotify link', inp, 'In Spotify: … → Share → Copy link. Playlists, albums, tracks, artists, podcasts and episodes all work.'), info,
+        fld('Saved shares (rename or remove)', list),
+        h('div', {class: 'row'}, fld('Player size', sizeSel),
+          fld('Colors', h('select', {onchange: e => b.dark = e.target.value === '1'}, h('option', {value: '0', selected: !b.dark}, 'Match the album art'), h('option', {value: '1', selected: !!b.dark}, 'Dark')))),
+        h('div', {class: 'hint msg-muted'}, 'Full songs need you signed in at open.spotify.com in this browser, with cookies allowed for spotify.com; otherwise Spotify plays 30-second previews. You can also resize the block freely in edit mode.')];
+    }
+  },
+  unknown: { label: 'Unknown', render: b => h('div', {class: 'msg-muted'}, `Unknown block type “${b.type}”.`) }
+};
+const ADDABLE = ['links', 'search', 'events', 'quote', 'history', 'spotify', 'notes', 'feed', 'weather', 'clocks', 'embed', 'html'];
+
+/* ---------- spotify helpers ---------- */
+const SPOTIFY_TYPES = ['playlist', 'album', 'track', 'artist', 'show', 'episode'];
+function parseSpotify(u) {
+  u = (u || '').trim(); if (!u) return null;
+  let m = /^spotify:(playlist|album|track|artist|show|episode):([A-Za-z0-9]+)/.exec(u);
+  if (m) return {type: m[1], id: m[2]};
+  try {
+    const x = new URL(u); if (!/(^|\.)spotify\.com$/.test(x.hostname)) return null;
+    const parts = x.pathname.split('/').filter(Boolean).filter(p => !/^intl-/.test(p) && p !== 'embed' && p !== 'user');
+    const i = parts.findIndex(p => SPOTIFY_TYPES.includes(p));
+    if (i < 0 || !parts[i + 1]) return null;
+    return {type: parts[i], id: parts[i + 1].replace(/[^A-Za-z0-9]/g, '')};
+  } catch { return null; }
+}
+const SP_NAMING = {};
+function spotifyLabel(it) { return it.name || `${it.type[0].toUpperCase() + it.type.slice(1)} ${it.id.slice(0, 6)}…`; }
+/* Remember every share used in this block (newest first) and look up its real name once */
+function rememberSpotify(b) {
+  const m = parseSpotify(b.url); if (!m) return;
+  b.saved ||= [];
+  const i = b.saved.findIndex(x => x.type === m.type && x.id === m.id);
+  if (i < 0) { b.saved.unshift({type: m.type, id: m.id, name: null}); b.saved.length = Math.min(b.saved.length, 30); setTimeout(markDirty, 0); }
+  const it = b.saved.find(x => x.type === m.type && x.id === m.id);
+  if (!it.name && !SP_NAMING[m.id] && navigator.onLine) {
+    SP_NAMING[m.id] = true;
+    fetchText('https://open.spotify.com/oembed?url=' + encodeURIComponent(`https://open.spotify.com/${m.type}/${m.id}`))
+      .then(t => { const j = JSON.parse(t); if (j.title && !it.name) { it.name = j.title; markDirty(); $$(`section[data-id="${b.id}"] .sprow option`).forEach((o, k) => { if (b.saved[k]) o.textContent = spotifyLabel(b.saved[k]); }); } })
+      .catch(() => {});
+  }
+}
+function spotifyEmbedUrl(u, dark) { const m = parseSpotify(u); return m ? `https://open.spotify.com/embed/${m.type}/${m.id}?utm_source=generator${dark ? '&theme=0' : ''}` : null; }
+function spotifyOpenUrl(u) { const m = parseSpotify(u); return m ? `https://open.spotify.com/${m.type}/${m.id}` : null; }
+
+/* ---------- quote + history helpers ---------- */
+const QUOTE_SESSION = {}, HIST_SEED = {};
+const BUILTIN_QUOTES = [
+  ['The secret of getting ahead is getting started.', 'Mark Twain'],
+  ['Well done is better than well said.', 'Benjamin Franklin'],
+  ['An investment in knowledge pays the best interest.', 'Benjamin Franklin'],
+  ['The best way to predict your future is to create it.', 'Abraham Lincoln'],
+  ['Whatever you are, be a good one.', 'Abraham Lincoln'],
+  ['What lies behind us and what lies before us are tiny matters compared to what lies within us.', 'Ralph Waldo Emerson'],
+  ['Do not go where the path may lead, go instead where there is no path and leave a trail.', 'Ralph Waldo Emerson'],
+  ['Go confidently in the direction of your dreams. Live the life you have imagined.', 'Henry David Thoreau'],
+  ['It does not matter how slowly you go as long as you do not stop.', 'Confucius'],
+  ['Real knowledge is to know the extent of one’s ignorance.', 'Confucius'],
+  ['We are what we repeatedly do. Excellence, then, is not an act, but a habit.', 'Will Durant, summarizing Aristotle'],
+  ['Luck is what happens when preparation meets opportunity.', 'Seneca'],
+  ['While we are postponing, life speeds by.', 'Seneca'],
+  ['The happiness of your life depends upon the quality of your thoughts.', 'Marcus Aurelius'],
+  ['Waste no more time arguing what a good man should be. Be one.', 'Marcus Aurelius'],
+  ['Our doubts are traitors, and make us lose the good we oft might win by fearing to attempt.', 'William Shakespeare'],
+  ['It always seems impossible until it’s done.', 'Nelson Mandela'],
+  ['Simplicity is the ultimate sophistication.', 'Leonardo da Vinci'],
+  ['Measure twice, cut once.', 'Carpenter’s proverb'],
+  ['The best time to plant a tree was 20 years ago. The second best time is now.', 'Proverb'],
+  ['Do what you can, with what you have, where you are.', 'Theodore Roosevelt'],
+  ['Believe you can and you’re halfway there.', 'Theodore Roosevelt'],
+  ['Nothing will work unless you do.', 'Maya Angelou'],
+  ['If you want to go fast, go alone. If you want to go far, go together.', 'Proverb'],
+  ['Genius is one percent inspiration and ninety-nine percent perspiration.', 'Thomas Edison'],
+  ['I have not failed. I’ve just found 10,000 ways that won’t work.', 'Thomas Edison'],
+  ['A journey of a thousand miles begins with a single step.', 'Lao Tzu'],
+  ['Knowing others is intelligence; knowing yourself is true wisdom.', 'Lao Tzu'],
+  ['Be kind, for everyone you meet is fighting a hard battle.', 'Ian Maclaren'],
+  ['The only way to do great work is to love what you do.', 'Steve Jobs'],
+  ['Quality is never an accident; it is always the result of intelligent effort.', 'John Ruskin'],
+  ['Courage is not the absence of fear, but the triumph over it.', 'Nelson Mandela'],
+  ['In the middle of difficulty lies opportunity.', 'Albert Einstein'],
+  ['Life is like riding a bicycle. To keep your balance you must keep moving.', 'Albert Einstein'],
+  ['Happiness is not something ready made. It comes from your own actions.', 'Dalai Lama'],
+  ['Little by little, one travels far.', 'J. R. R. Tolkien'],
+  ['Not all those who wander are lost.', 'J. R. R. Tolkien'],
+  ['First, solve the problem. Then, write the code.', 'John Johnson'],
+  ['Any sufficiently advanced technology is indistinguishable from magic.', 'Arthur C. Clarke'],
+  ['The details are not the details. They make the design.', 'Charles Eames']
+].map(([quote, author]) => ({quote, author}));
+
+/* ---------- events helpers ---------- */
+const EV_KINDS = {birthday: ['🎂', 'Birthday'], anniversary: ['💍', 'Anniversary'], holiday: ['🎉', 'Holiday'], reminder: ['🔔', 'Reminder'], other: ['📌', 'Event']};
+const REPEATS = [['yearly', 'Every year'], ['once', 'Once'], ['monthly', 'Every month'], ['weekly', 'Every week']];
+const midnight = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const dayDiff = (a, b) => Math.round((midnight(b) - midnight(a)) / 864e5);
+const pad2 = n => String(n).padStart(2, '0');
+const isoDay = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+function evParts(ev) { const [y, m, d] = String(ev.date || '').split('-').map(Number); return {y, m, d}; }
+function mkDate(Y, M, D) { const last = new Date(Y, M, 0).getDate(); return new Date(Y, M - 1, Math.min(D, last)); } /* Feb 29 → Feb 28 in other years */
+function nextOcc(ev, from) {
+  const {y, m, d} = evParts(ev); if (!m || !d) return null;
+  const start = mkDate(y || 2000, m, d);
+  if (ev.doneUntil) { const du = addDays(new Date(ev.doneUntil + 'T00:00'), 1); if (du > from) from = du; }
+  switch (ev.repeat) {
+    case 'yearly': { let t = mkDate(from.getFullYear(), m, d); if (t < from) t = mkDate(from.getFullYear() + 1, m, d); return t; }
+    case 'monthly': { let t = mkDate(from.getFullYear(), from.getMonth() + 1, d); if (t < from) t = mkDate(from.getFullYear(), from.getMonth() + 2, d); return t < start ? start : t; }
+    case 'weekly': { if (start >= from) return start; return addDays(start, Math.ceil(dayDiff(start, from) / 7) * 7); }
+    default: return start;
+  }
+}
+const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+const relDay = n => n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : n < 0 ? `${-n} days ago` : `in ${n} days`;
+function fmtTime(t) { const [hh, mm] = t.split(':').map(Number); return new Date(2000, 0, 1, hh, mm).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'}); }
+function evDetail(ev, occ) {
+  const {y} = evParts(ev), parts = [];
+  if (ev.repeat === 'yearly' && !ev.noYear && y) { const n = occ.getFullYear() - y;
+    if (n > 0 && ev.kind === 'birthday') parts.push(`turns ${n}`); else if (n > 0 && ev.kind === 'anniversary') parts.push(`${ordinal(n)} anniversary`); }
+  if (ev.note) parts.push(ev.note);
+  return parts.join(' · ');
+}
+function evRow(b, {ev, occ, n}) {
+  const em = (EV_KINDS[ev.kind] || EV_KINDS.other)[0];
+  const sub = [relDay(n), evDetail(ev, occ)].filter(Boolean).join(' · ');
+  return h('div', {class: 'ev' + (n === 0 ? ' today' : '') + (n < 0 ? ' overdue' : ''), title: 'Click to edit', onclick: () => eventEditor(b, ev)},
+    h('div', {class: 'dt'}, h('div', {class: 'mo'}, occ.toLocaleDateString(undefined, {month: 'short'})), h('div', {class: 'dd'}, occ.getDate()),
+      h('div', {class: 'wd'}, occ.toLocaleDateString(undefined, {weekday: 'short'}))),
+    h('div', {class: 'tt'}, h('b', {}, `${em} ${ev.title}`), h('small', {}, sub)),
+    h('div', {class: 'ra'}, ev.time ? h('span', {class: 'tm'}, fmtTime(ev.time)) : null,
+      ev.kind === 'reminder' ? h('button', {class: 'ck', type: 'button', title: ev.repeat === 'once' ? 'Mark done' : 'Done for this time',
+        onclick: e => { e.stopPropagation(); if (ev.repeat === 'once') ev.done = true; else ev.doneUntil = isoDay(occ); commit(); toast('Marked done'); }}, '✓') : null));
+}
+/* Event fields, used by the pop-up editor and the inline editor in "All events".
+   read() returns the edited copy, or null (with a message) if title/date are missing. */
+function eventForm(ev) {
+  const isNew = !ev;
+  const e = isNew ? {id: uid(), title: '', kind: 'birthday', repeat: 'yearly', date: isoDay(midnight())} : JSON.parse(JSON.stringify(ev));
+  let repTouched = !isNew;
+  const title = h('input', {type: 'text', value: e.title, placeholder: 'e.g. Mom’s birthday', autofocus: true});
+  const rep = h('select', {onchange: () => { repTouched = true; syncYear(); }}, REPEATS.map(([v, l]) => h('option', {value: v, selected: e.repeat === v}, l)));
+  const kind = h('select', {onchange: () => { if (!repTouched) rep.value = kind.value === 'reminder' ? 'once' : 'yearly'; syncYear(); }},
+    Object.entries(EV_KINDS).map(([k, [em, l]]) => h('option', {value: k, selected: e.kind === k}, `${em} ${l}`)));
+  const date = h('input', {type: 'date', value: e.date});
+  const noYear = h('input', {type: 'checkbox', checked: !!e.noYear, style: {flex: 'none', width: 'auto'}});
+  const yearRow = h('label', {class: 'row', style: {justifyContent: 'flex-start', gap: '8px'}}, noYear, h('span', {}, 'Year unknown (don’t show age or years)'));
+  const time = h('input', {type: 'time', value: e.time || ''});
+  const note = h('input', {type: 'text', value: e.note || '', placeholder: 'Optional — gift idea, place, details'});
+  const syncYear = () => { yearRow.style.display = rep.value === 'yearly' ? '' : 'none'; };
+  syncYear();
+  /* Typing a year means the year is known: untick "Year unknown" so the list shows it. */
+  let lastYear = (date.value || '').slice(0, 4);
+  date.addEventListener('change', () => { const y = (date.value || '').slice(0, 4); if (y && y !== lastYear) noYear.checked = false; lastYear = y; });
+  const fields = [fld('Title', title),
+    h('div', {class: 'row'}, fld('Type', kind), fld('Repeats', rep)),
+    h('div', {class: 'row'}, fld('Date', date), fld('Time (optional)', time, 'Leave blank for all-day')),
+    yearRow, fld('Note', note)];
+  const read = () => {
+    if (!title.value.trim() || !date.value) { toast('A title and date are needed'); return null; }
+    const out = JSON.parse(JSON.stringify(e));
+    const dateChanged = date.value !== e.date || rep.value !== e.repeat;
+    Object.assign(out, {title: title.value.trim(), kind: kind.value, repeat: rep.value, date: date.value, noYear: noYear.checked, time: time.value, note: note.value.trim()});
+    for (const k of ['time', 'note', 'noYear']) if (!out[k]) delete out[k];
+    if (dateChanged) { delete out.done; delete out.doneUntil; }
+    return out;
+  };
+  const onEnter = fn => fields.forEach(f => f.addEventListener('keydown', ev2 => { if (ev2.key === 'Enter' && ev2.target.tagName === 'INPUT' && ev2.target.type !== 'checkbox') { ev2.preventDefault(); fn(); } }));
+  return {isNew, fields, read, onEnter, focus: () => title.focus()};
+}
+function storeEvent(b, e) {
+  b.events ||= [];
+  const i = b.events.findIndex(x => x.id === e.id); i < 0 ? b.events.push(e) : (b.events[i] = e);
+}
+function eventEditor(b, ev) {
+  const f = eventForm(ev);
+  const save = () => { const e = f.read(); if (!e) return; storeEvent(b, e); closeModal(); autoGrow(findBlock(b.id).page, b); commit(); toast(f.isNew ? 'Event added' : 'Event saved'); };
+  f.onEnter(save);
+  modal(f.isNew ? 'Add event' : 'Edit event', f.fields, [
+    !f.isNew ? h('button', {class: 'btn danger left', onclick: () => { b.events = b.events.filter(x => x.id !== ev.id); closeModal(); commit(); }}, 'Delete') : null,
+    h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
+    h('button', {class: 'btn primary', onclick: save}, f.isNew ? 'Add' : 'Save')].filter(Boolean));
+}
+function parseBulk(text, b) {
+  let added = 0; const bad = [], thisYear = new Date().getFullYear();
+  for (const line of text.split('\n')) {
+    const l = line.trim(); if (!l) continue;
+    const [ds = '', title, kindRaw = ''] = l.split('|').map(x => x.trim());
+    let y, m, d, noYear = false, mt;
+    if ((mt = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(ds))) { y = +mt[1]; m = +mt[2]; d = +mt[3]; }
+    else if ((mt = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(ds))) { m = +mt[1]; d = +mt[2]; y = +mt[3]; }
+    else if ((mt = /^(\d{1,2})[-\/](\d{1,2})$/.exec(ds))) { m = +mt[1]; d = +mt[2]; y = thisYear; noYear = true; }
+    else { bad.push(l); continue; }
+    if (!title || m < 1 || m > 12 || d < 1 || d > 31) { bad.push(l); continue; }
+    const kind = EV_KINDS[kindRaw.toLowerCase()] ? kindRaw.toLowerCase() : 'birthday';
+    const ev = {id: uid(), title, kind, repeat: kind === 'reminder' ? 'once' : 'yearly', date: `${y}-${pad2(m)}-${pad2(d)}`};
+    if (noYear && kind === 'reminder' && mkDate(y, m, d) < midnight()) ev.date = `${y + 1}-${pad2(m)}-${pad2(d)}`;
+    if (noYear && kind !== 'reminder') ev.noYear = true;
+    (b.events ||= []).push(ev); added++;
+  }
+  return {added, bad};
+}
+function allEventsDialog(b) {
+  const list = h('div', {});
+  let editing = null, justSaved = null;          // id being edited ('__new' for a new one) / id to flash
+  const inlineEditor = ev => {
+    const f = eventForm(ev);
+    const box = h('div', {class: 'evedit'});
+    const save = () => {
+      const e = f.read(); if (!e) return;
+      storeEvent(b, e); markDirty(); editing = null; justSaved = e.id; draw();
+      toast(f.isNew ? `Added “${e.title}”` : `Saved “${e.title}”`);
+    };
+    f.onEnter(save);
+    box.append(...f.fields, h('div', {class: 'acts'},
+      !f.isNew ? h('button', {class: 'btn danger left', type: 'button', onclick: () => { b.events = b.events.filter(x => x.id !== ev.id); markDirty(); editing = null; draw(); toast('Event deleted'); }}, 'Delete') : null,
+      h('button', {class: 'btn', type: 'button', onclick: () => { editing = null; draw(); }}, 'Cancel'),
+      h('button', {class: 'btn primary', type: 'button', onclick: save}, f.isNew ? 'Add' : 'Save')));
+    setTimeout(() => { f.focus(); box.scrollIntoView({block: 'nearest'}); }, 20);
+    return box;
+  };
+  const draw = () => {
+    list.innerHTML = '';
+    list.append(editing === '__new' ? inlineEditor(null)
+      : h('div', {style: {display: 'flex', justifyContent: 'flex-end', marginBottom: '6px'}}, h('button', {class: 'btn sm', type: 'button', onclick: () => { editing = '__new'; draw(); }}, '+ New event')));
+    const evs = [...(b.events || [])].sort((a, c) => (a.repeat === 'once') - (c.repeat === 'once') || a.date.slice(5).localeCompare(c.date.slice(5)) || a.title.localeCompare(c.title));
+    if (!evs.length) list.append(h('div', {class: 'msg-muted'}, 'No events yet.'));
+    for (const ev of evs) {
+      const [em] = EV_KINDS[ev.kind] || EV_KINDS.other, {y, m, d} = evParts(ev);
+      const ds = new Date(2000, m - 1, d).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) + (ev.noYear && ev.repeat === 'yearly' ? '' : ', ' + y);
+      list.append(h('div', {class: 'evline' + (ev.done ? ' done' : '') + (ev.id === justSaved ? ' saved' : '')}, h('span', {}, em), h('span', {class: 't', title: ev.title}, ev.title),
+        h('span', {class: 'msg-muted'}, `${ds} · ${(REPEATS.find(r => r[0] === ev.repeat) || REPEATS[1])[1]}`),
+        ev.done || ev.doneUntil ? h('button', {class: 'btn sm', onclick: () => { delete ev.done; delete ev.doneUntil; markDirty(); draw(); }}, 'Reopen') : h('span'),
+        h('button', {class: 'btn sm', onclick: () => { editing = editing === ev.id ? null : ev.id; justSaved = null; draw(); }}, editing === ev.id ? 'Close' : 'Edit')));
+      if (editing === ev.id) list.append(inlineEditor(ev));
+    }
+    justSaved = null;
+  };
+  const bulk = h('textarea', {class: 'f', style: {minHeight: '110px'}, placeholder: 'date | title | type\n03-14 | Mom’s birthday | birthday\n1998-06-20 | Our anniversary | anniversary\n2026-12-15 | Renew car registration | reminder'});
+  modal(`All events — ${b.title || 'Upcoming'}`, [list, h('div', {class: 'sect'}, 'Bulk add'),
+    fld('One per line:  date | title | type', bulk, 'Date as YYYY-MM-DD, M/D/YYYY, or MM-DD if the year is unknown. Type: birthday (default), anniversary, holiday, reminder or other. Reminders happen once; the rest repeat every year.')], [
+    h('button', {class: 'btn', onclick: closeModal}, 'Close'),
+    h('button', {class: 'btn primary', onclick: () => {
+      const {added, bad} = parseBulk(bulk.value, b);
+      if (bad.length) { bulk.value = bad.join('\n'); toast(`Couldn’t read ${bad.length} line(s) — left them in the box`, 4500); } else bulk.value = '';
+      if (added) { autoGrow(findBlock(b.id).page, b); markDirty(); draw(); toast(`Added ${added} event${added > 1 ? 's' : ''}`); }
+    }}, 'Add lines')], {wide: true, onClose: () => render()});
+  draw();
+}
+
+/* ---------- site icon cache ----------
+   Icons come from icon.horse (one of the few icon services that lets a page read the image),
+   are shrunk to 64px and kept as data: URLs, so they show instantly and offline.
+   Stored per browser in localStorage AND copied into the file's config (iconCache) on the next save,
+   so every PC gets them. Fetching icons never marks the page "unsaved" (avoids cross-PC conflicts).
+   Values: data:… = cached image · 'g' = icon.horse had none, use Google's live favicon instead. */
+const ICON_LS = 'hp-icons';
+let ICONS = {};
+try { ICONS = JSON.parse(localStorage.getItem(ICON_LS) || '{}') || {}; } catch {}
+function seedIcons(cfg) { for (const [k, v] of Object.entries((cfg && cfg.iconCache) || {})) if (!ICONS[k]) ICONS[k] = v; }
+function saveIconsLocal() { try { localStorage.setItem(ICON_LS, JSON.stringify(ICONS)); } catch {} }
+const iconQueue = [], iconPending = {}; let iconActive = 0;
+function requestIcon(host) {
+  if (!host || ICONS[host] || iconPending[host] || !navigator.onLine) return;
+  iconPending[host] = true; iconQueue.push(host); pumpIcons();
+}
+function pumpIcons() {
+  while (iconActive < 4 && iconQueue.length) {
+    const host = iconQueue.shift(); iconActive++;
+    fetchIcon(host).then(v => { if (v) { ICONS[host] = v; saveIconsLocal(); applyIcon(host); } })
+      .catch(() => {}).finally(() => { iconActive--; delete iconPending[host]; pumpIcons(); });
+  }
+}
+async function fetchIcon(host) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);
+  try {
+    const r = await fetch('https://icon.horse/icon/' + encodeURIComponent(host), {signal: c.signal, credentials: 'omit'});
+    if (!r.ok) return null;
+    if (r.headers.get('x-icon-fallback') === 'true') return 'g';
+    const bmp = await createImageBitmap(await r.blob());
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    cv.getContext('2d').drawImage(bmp, 0, 0, 64, 64);
+    const webp = cv.toDataURL('image/webp', 0.9);
+    return webp.startsWith('data:image/webp') ? webp : cv.toDataURL('image/png');
+  } catch { return null; } finally { clearTimeout(t); }
+}
+function setIconImg(ic, src, checkSize) {
+  const img = h('img', {src, alt: '', referrerpolicy: 'no-referrer'});
+  const show = () => { ic.textContent = ''; ic.style.background = 'transparent'; ic.append(img); };
+  if (src.startsWith('data:')) show();
+  else img.onload = () => { if (checkSize && img.naturalWidth <= 16) return; show(); };
+}
+function applyIcon(host) {
+  const v = ICONS[host]; if (!v || !v.startsWith('data:')) return;
+  $$('.link .ic').forEach(ic => { if (ic.dataset.host === host && !ic.dataset.custom) setIconImg(ic, v, false); });
+}
+function refreshIcons() { ICONS = {}; saveIconsLocal(); S.iconCache = {}; markDirty(); render(); toast('Re-downloading site icons…'); }
+
+/* Turn plain text into text nodes + safe <a> links (http/https/www./file:///mailto:) */
+const LINK_RE = /\b((?:https?:\/\/|file:\/\/\/|mailto:|www\.)[^\s<>"']+[^\s<>"'.,;:!?)\]}])/gi;
+function linkifyInto(el, text) {
+  el.innerHTML = '';
+  if (!text) { el.append(h('span', {class: 'ph'}, 'Type here…')); return; }
+  let last = 0;
+  for (const m of text.matchAll(LINK_RE)) {
+    const href = normalizeUrl(m[1].startsWith('www.') ? 'https://' + m[1] : m[1]);
+    if (!href) continue;
+    if (m.index > last) el.append(document.createTextNode(text.slice(last, m.index)));
+    el.append(h('a', {href, target: '_blank', rel: 'noopener', title: href}, m[1]));
+    last = m.index + m[1].length;
+  }
+  if (last < text.length) el.append(document.createTextNode(text.slice(last)));
+}
+
+function linkEl(b, l) {
+  const href = safeUrl(l.url) || '#';
+  const a = h('a', {class: 'link', href, 'data-id': l.id, title: `${l.title}\n${l.url}`, target: S.settings.newTab ? '_blank' : null, rel: 'noopener', draggable: 'true'});
+  const host = hostOf(href);
+  const ic = h('span', {class: 'ic', style: {background: colorFor(host || l.title)}}, (l.title || host || '?').trim().charAt(0).toUpperCase());
+  ic.dataset.host = host;
+  const custom = l.icon ? safeUrl(l.icon) : null;
+  if (custom) { ic.dataset.custom = '1'; setIconImg(ic, custom, false); }
+  else if (S.settings.favicons && /^https?:/.test(href) && host.includes('.')) {
+    const v = ICONS[host];
+    if (v && v.startsWith('data:')) setIconImg(ic, v, false);          // cached: instant, offline
+    else {
+      setIconImg(ic, `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`, true); // live stand-in
+      if (!v) requestIcon(host);                                         // fetch + cache a better one
+    }
+  }
+  a.append(ic, h('span', {class: 'lb'}, l.title || host));
+  a.append(h('button', {class: 'x', title: 'Remove', type: 'button', onclick: e => { e.preventDefault(); e.stopPropagation(); b.items = b.items.filter(x => x !== l); commit(); }}, '×'));
+  a.addEventListener('click', e => { if (editing) { e.preventDefault(); linkEditor(b, l); } });
+  a.addEventListener('dragstart', e => {
+    e.dataTransfer.setData('application/x-hp-link', JSON.stringify({blockId: b.id, linkId: l.id}));
+    e.dataTransfer.setData('text/uri-list', href); e.dataTransfer.setData('text/plain', href);
+    e.dataTransfer.effectAllowed = 'copyMove';
+  });
+  a.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('application/x-hp-link') || e.dataTransfer.types.includes('text/uri-list')) a.classList.add('drop-before'); });
+  a.addEventListener('dragleave', () => a.classList.remove('drop-before'));
+  a.addEventListener('drop', () => a.classList.remove('drop-before'));
+  return a;
+}
+function moveLink({blockId, linkId}, toBlock, beforeId) {
+  const src = findBlock(blockId)?.block; if (!src) return;
+  const i = src.items.findIndex(x => x.id === linkId); if (i < 0) return;
+  const [l] = src.items.splice(i, 1);
+  const j = beforeId ? toBlock.items.findIndex(x => x.id === beforeId) : -1;
+  j < 0 ? toBlock.items.push(l) : toBlock.items.splice(j, 0, l);
+  autoGrow(findBlock(toBlock.id).page, toBlock); commit();
+}
+/* honours Settings → Open links in; Ctrl forces a new tab */
+function openUrl(url, forceNew) { if (S.settings.newTab || forceNew) window.open(url, '_blank', 'noopener'); else location.href = url; }
+function openAll(b) { let blocked = 0; for (const l of b.items) { const w = window.open(safeUrl(l.url), '_blank', 'noopener'); if (w === null) blocked++; } if (blocked) toast('Your browser blocked some tabs — allow pop-ups for this page'); }
+
+/* Pull URLs (and titles when the browser supplies them) out of a drag or paste */
+function linksFromDataTransfer(dt) {
+  const out = [];
+  const moz = dt.getData('text/x-moz-url');
+  if (moz) { const p = moz.split('\n'); for (let i = 0; i < p.length; i += 2) { const u = normalizeUrl(p[i]); if (u) out.push({url: u, title: (p[i + 1] || '').trim()}); } if (out.length) return out; }
+  const html = dt.getData('text/html');
+  if (html) { const d = new DOMParser().parseFromString(html, 'text/html');
+    d.querySelectorAll('a[href]').forEach(a => { const u = normalizeUrl(a.getAttribute('href')); if (u) out.push({url: u, title: a.textContent.replace(/\s+/g, ' ').trim()}); }); if (out.length) return out; }
+  return urlsFromText(dt.getData('text/uri-list') || dt.getData('text/plain')).map(url => ({url, title: ''}));
+}
+function urlsFromText(t) {
+  return (t || '').split(/[\s,]+/).filter(s => s && !s.startsWith('#')).map(normalizeUrl).filter(Boolean).filter((u, i, a) => a.indexOf(u) === i);
+}
+async function addLinks(list, block, beforeId = null) {
+  const items = list.map(x => ({id: uid(), title: x.title || guessTitle(x.url), url: x.url, _auto: !x.title}));
+  const j = beforeId ? block.items.findIndex(x => x.id === beforeId) : -1;
+  j < 0 ? block.items.push(...items) : block.items.splice(j, 0, ...items);
+  autoGrow(findBlock(block.id).page, block); commit(); toast(`Added ${items.length} link${items.length > 1 ? 's' : ''} to ${block.title || 'block'}`);
+  let changed = false;
+  await Promise.all(items.filter(i => i._auto).map(async i => { const t = await fetchTitle(i.url); delete i._auto; if (t) { i.title = t; changed = true; } }));
+  items.forEach(i => delete i._auto);
+  if (changed) commit();
+}
+
+/* ---------- clocks + greeting ---------- */
+function validTz(tz) { if (!tz) return true; try { new Intl.DateTimeFormat(undefined, {timeZone: tz}); return true; } catch { return false; } }
+function tickClock() {
+  const now = new Date(), hr = now.getHours();
+  if (tickClock.day !== now.getDate()) { const first = tickClock.day == null; tickClock.day = now.getDate(); if (!first) { render(); return; } }
+  const g = hr < 5 ? 'Good night' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  const mode = S.settings.header || (S.settings.greeting ? 'greeting' : 'title');
+  document.body.classList.toggle('hdr-clock', mode === 'clock');
+  $('#greet .g1').textContent = mode === 'greeting' ? g : (S.settings.title || 'Home');
+  $('#greet .gd').textContent = now.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric', year: mode === 'clock' ? 'numeric' : undefined});
+  $('#greet .gt').textContent = now.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+  $$('[data-tz]').forEach(el => { const tz = el.dataset.tz || undefined; el.textContent = now.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit', timeZone: tz}); });
+  $$('[data-tzd]').forEach(el => { const tz = el.dataset.tzd || undefined; el.textContent = now.toLocaleDateString(undefined, {weekday: 'short', timeZone: tz}); });
+}
+function relTime(d) { const t = new Date(d); if (isNaN(t)) return ''; const s = (Date.now() - t) / 1000;
+  if (s < 3600) return Math.max(1, Math.round(s / 60)) + 'm ago'; if (s < 86400) return Math.round(s / 3600) + 'h ago'; if (s < 7 * 86400) return Math.round(s / 86400) + 'd ago'; return t.toLocaleDateString(); }
+function wxCode(c) {
+  if (c === 0) return ['☀️', 'Clear']; if (c === 1) return ['🌤️', 'Mostly clear']; if (c === 2) return ['⛅', 'Partly cloudy']; if (c === 3) return ['☁️', 'Overcast'];
+  if (c === 45 || c === 48) return ['🌫️', 'Fog']; if (c >= 51 && c <= 57) return ['🌦️', 'Drizzle']; if (c >= 61 && c <= 67) return ['🌧️', 'Rain'];
+  if (c >= 71 && c <= 77) return ['🌨️', 'Snow']; if (c >= 80 && c <= 82) return ['🌦️', 'Showers']; if (c === 85 || c === 86) return ['🌨️', 'Snow showers'];
+  if (c >= 95) return ['⛈️', 'Thunderstorms']; return ['🌡️', '—'];
+}
+function parseFeed(xml) {
+  const d = new DOMParser().parseFromString(xml, 'application/xml');
+  if (d.querySelector('parsererror')) throw new Error('not a feed');
+  const txt = (el, sel) => el.querySelector(sel)?.textContent?.trim() || '';
+  const items = [...d.querySelectorAll('item')].map(i => ({title: txt(i, 'title'), link: txt(i, 'link'), date: txt(i, 'pubDate') || txt(i, 'date')}));
+  if (items.length) return items;
+  return [...d.querySelectorAll('entry')].map(e => ({title: txt(e, 'title'),
+    link: (e.querySelector('link[rel="alternate"]') || e.querySelector('link'))?.getAttribute('href') || '', date: txt(e, 'updated') || txt(e, 'published')}));
+}
+
+/* ---------- filter ---------- */
+function applyFilter() {
+  const q = $('#filter').value.trim().toLowerCase();
+  $$('.link').forEach(a => a.classList.toggle('hidden', !!q && !a.title.toLowerCase().includes(q)));
+}
+
+/* ===================================================================
+   DIALOGS: quick add, link editor, block editor, add block
+   =================================================================== */
+function linkBlocks() { const out = []; S.pages.forEach(p => p.blocks.forEach(b => { if (b.type === 'links') out.push({p, b}); })); return out; }
+function quickAdd(text = '', targetId = null) {
+  const targets = linkBlocks();
+  const sel = h('select', {}, targets.map(({p, b}) => h('option', {value: b.id, selected: b.id === targetId || (!targetId && p === page() && b === targets.find(t => t.p === page())?.b)},
+    (S.pages.length > 1 ? p.name + ' › ' : '') + (b.title || 'Links'))), h('option', {value: '__new'}, '➕ New links block on this page'));
+  const ta = h('textarea', {class: 'f', value: text, placeholder: 'Paste one or more URLs (one per line)…', style: {minHeight: '70px'}, autofocus: true});
+  const rows = h('div', {class: 'mb', style: {padding: 0, gap: '6px'}});
+  let entries = [];
+  const build = debounce(() => {
+    const urls = urlsFromText(ta.value);
+    const old = new Map(entries.map(e => [e.url, e]));
+    entries = urls.map(u => old.get(u) || {url: u, title: guessTitle(u), edited: false, loading: true});
+    rows.innerHTML = '';
+    if (!entries.length) { rows.append(h('div', {class: 'msg-muted'}, 'Names are guessed from the address' + (S.settings.relay ? ' and then replaced with the page title.' : '. Add a relay in Settings to fetch real page titles.'))); return; }
+    entries.forEach(e => {
+      const stat = h('span', {}, e.loading ? h('span', {class: 'spin'}) : '✓');
+      const inp = h('input', {type: 'text', value: e.title, oninput: ev => { e.title = ev.target.value; e.edited = true; }});
+      rows.append(h('div', {class: 'qa-row'}, stat, inp, h('span', {class: 'u', title: e.url}, e.url), iconBtn('x', 'Skip', () => { ta.value = ta.value.split('\n').filter(l => normalizeUrl(l.trim()) !== e.url).join('\n'); build(); })));
+      if (e.loading && !e.started) { e.started = true; fetchTitle(e.url).then(t => { e.loading = false; if (t && !e.edited) { e.title = t; inp.value = t; } stat.textContent = t ? '✓' : '·'; stat.title = t ? 'Title fetched' : 'Name guessed from URL'; }); }
+    });
+  }, 250);
+  ta.addEventListener('input', build);
+  modal('Add links', h('div', {class: 'mb', style: {padding: 0}}, ta, rows, fld('Add to', sel)), [
+    h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
+    h('button', {class: 'btn primary', onclick: async () => {
+      if (!entries.length) { toast('No valid URLs'); return; }
+      let target = findBlock(sel.value)?.block;
+      if (sel.value === '__new') { target = Object.assign({id: uid(), type: 'links'}, TYPES.links.make()); page().blocks.push(target); placeNew(page(), target, 3); }
+      const items = entries.map(e => ({id: uid(), title: e.title || guessTitle(e.url), url: e.url}));
+      target.items.push(...items); autoGrow(findBlock(target.id).page, target); closeModal(); commit(); toast(`Added ${items.length} link${items.length > 1 ? 's' : ''}`);
+    }}, 'Add')
+  ], {wide: true});
+  build();
+}
+function linkEditor(b, l) {
+  const t = h('input', {type: 'text', value: l.title});
+  const u = h('input', {type: 'url', value: l.url});
+  const ic = h('input', {type: 'url', value: l.icon || '', placeholder: 'Automatic'});
+  const targets = linkBlocks();
+  const mv = h('select', {}, targets.map(({p, b: x}) => h('option', {value: x.id, selected: x === b}, (S.pages.length > 1 ? p.name + ' › ' : '') + (x.title || 'Links'))));
+  const fetchBtn = h('button', {type: 'button', class: 'btn', onclick: async () => { fetchBtn.disabled = true; const nu = normalizeUrl(u.value) || u.value; const r = await fetchTitle(nu); fetchBtn.disabled = false; t.value = r || guessTitle(nu); if (!r) toast(S.settings.relay ? 'Could not read that page — used a name from the URL' : 'Used a name from the URL (add a relay to fetch real titles)'); }}, 'Auto-name');
+  modal('Edit link', [fld('Name', h('div', {class: 'row'}, t, fetchBtn)), fld('URL', u), fld('Icon URL (optional)', ic), fld('Block', mv)], [
+    h('button', {class: 'btn danger left', onclick: () => { b.items = b.items.filter(x => x !== l); closeModal(); commit(); }}, 'Delete'),
+    h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
+    h('button', {class: 'btn primary', onclick: () => {
+      const nu = normalizeUrl(u.value); if (!nu) { toast('That URL is not valid'); return; }
+      l.url = nu; l.title = t.value.trim() || guessTitle(nu); const icv = safeUrl(ic.value.trim()); if (icv) l.icon = icv; else delete l.icon;
+      if (mv.value !== b.id) { const to = findBlock(mv.value).block; b.items = b.items.filter(x => x !== l); to.items.push(l); }
+      closeModal(); commit(); }}, 'Save')
+  ]);
+}
+function blockEditor(b) {
+  const snapshot = JSON.stringify(b);
+  const type = TYPES[b.type];
+  let pageSel = null;
+  const body = [
+    fld('Title', h('input', {type: 'text', value: b.title || '', placeholder: 'Leave blank to hide the header', oninput: e => b.title = e.target.value})),
+    h('div', {class: 'row'},
+      fld('Width', h('select', {onchange: e => { b.pos.w = +e.target.value; b.pos.x = Math.min(b.pos.x, GC - b.pos.w); }}, Array.from({length: GC}, (_, i) => h('option', {value: i + 1, selected: b.pos.w === i + 1}, `${i + 1} of 12 columns`)))),
+      fld('Height (px)', h('input', {type: 'number', min: 40, max: 3000, step: 8, value: hToPx(b.pos.h), oninput: e => b.pos.h = pxToH(+e.target.value || 100)}))),
+    h('div', {class: 'hint msg-muted'}, 'Tip: in edit mode you can also drag a block by its header and resize it from the bottom-right corner.'),
+    S.pages.length > 1 ? fld('Page', pageSel = h('select', {}, S.pages.map(pg => h('option', {value: pg.id, selected: pg === findBlock(b.id).page}, pg.name))), 'Moves this block to another page, placed in the first open spot.') : null,
+    ...(type.edit ? type.edit(b) : [])
+  ];
+  let saved = false;
+  modal(type.label + ' settings', body, [
+    h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
+    h('button', {class: 'btn primary', onclick: () => { saved = true; closeModal(); localStorage.removeItem(LS.cache + 'feed:' + b.url);
+      const from = findBlock(b.id).page, to = pageSel ? S.pages.find(pg => pg.id === pageSel.value) : from;
+      if (to && to !== from) { moveBlockToPage(b, from, to); toast(`Moved to ${to.name}`); } else resolveCollisions(from.blocks, b);
+      commit(); }}, 'Apply')
+  ], {onClose: () => { if (!saved) Object.assign(b, JSON.parse(snapshot)); }});
+}
+function addBlockDialog() {
+  modal('Add a block', h('div', {class: 'typegrid'}, ADDABLE.map(t => h('button', {class: 'typecard', onclick: () => {
+    const b = Object.assign({id: uid(), type: t}, TYPES[t].make());
+    page().blocks.push(b); placeNew(page(), b, {search: 6, embed: 6, html: 4, feed: 4, events: 3, quote: 4, history: 4, spotify: 4}[t] || 3); closeModal(); if (!editing) editing = true; commit(); blockEditor(b);
+  }}, h('b', {}, TYPES[t].label), h('span', {}, TYPES[t].desc)))), [], {wide: true});
+}
+
+/* ===================================================================
+   SETTINGS
+   =================================================================== */
+const ACCENTS = ['#3b82f6', '#0ea5e9', '#14b8a6', '#22c55e', '#eab308', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#64748b'];
+function settingsDialog() {
+  const st = S.settings, snap = JSON.stringify(st);
+  let applied = false;
+  const live = () => { applyTheme(); tickClock(); };
+  const sw = h('div', {class: 'swatches'}, ACCENTS.map(c => h('button', {type: 'button', class: 'sw' + (st.accent === c ? ' on' : ''), style: {background: c}, title: c, onclick: e => {
+    st.accent = c; $$('.sw', sw).forEach(x => x.classList.toggle('on', x === e.target)); custom.value = c; live(); }})));
+  const custom = h('input', {type: 'color', value: st.accent, style: {width: '44px', height: '30px', padding: 0, border: 0, background: 'transparent', flex: 'none'}, oninput: e => { st.accent = e.target.value; live(); }});
+  const prev = h('div', {class: 'bgprev', style: {backgroundImage: st.bgImage ? `url("${st.bgImage}")` : ''}});
+  const setBg = (v) => { st.bgImage = v; prev.style.backgroundImage = v ? `url("${v}")` : ''; bgUrl.value = v.startsWith('data:') ? '' : v; live(); };
+  const bgUrl = h('input', {type: 'url', value: st.bgImage.startsWith('data:') ? '' : st.bgImage, placeholder: 'https://… image URL', onchange: e => setBg(safeUrl(e.target.value.trim()) || '')});
+  const bgFile = h('input', {type: 'file', accept: 'image/*', style: {display: 'none'}, onchange: async e => { const f = e.target.files[0]; if (f) setBg(await shrinkImage(f)); }});
+  const relay = h('input', {type: 'text', value: st.relay, placeholder: 'e.g. https://your-func.azurewebsites.net/api/relay?url={url}', oninput: e => st.relay = e.target.value.trim()});
+  const relayStatus = h('span', {class: 'msg-muted'});
+  const dev = h('input', {type: 'text', value: deviceName()});
+  const linked = h('span', {class: 'msg-muted'}, FSA ? (fileHandle ? `Linked to ${fileHandle.name}` : 'Not linked in this browser') : 'This browser cannot write files — use Download copy');
+
+  modal('Settings', [
+    h('div', {class: 'sect'}, 'Appearance'),
+    h('div', {class: 'row'},
+      fld('Theme', h('select', {onchange: e => { st.theme = e.target.value; live(); }}, ['auto', 'dark', 'light'].map(v => h('option', {value: v, selected: st.theme === v}, v === 'auto' ? 'Match system' : v[0].toUpperCase() + v.slice(1))))),
+      fld('Page title', h('input', {type: 'text', value: st.title, oninput: e => { st.title = e.target.value; live(); }}))),
+    fld('Accent color', h('div', {class: 'row', style: {justifyContent: 'flex-start'}}, sw, custom)),
+    h('div', {class: 'row'},
+      fld('Layout', h('button', {type: 'button', class: 'btn', onclick: () => { compact(page()); commit(); toast('Closed the gaps on this page'); }}, 'Tidy this page (close gaps)')),
+      fld('Header', h('select', {onchange: e => { st.header = e.target.value; st.greeting = st.header === 'greeting'; live(); }}, (() => { const cur = st.header || (st.greeting ? 'greeting' : 'title');
+        return [['greeting', 'Greeting + date and time'], ['title', 'Page title + date and time'], ['clock', 'Date and time only (large)']].map(([v, l]) => h('option', {value: v, selected: cur === v}, l)); })()))),
+    h('div', {class: 'row'},
+      fld('Open links in', h('select', {onchange: e => st.newTab = e.target.value === '1'}, h('option', {value: '0', selected: !st.newTab}, 'Same tab'), h('option', {value: '1', selected: st.newTab}, 'New tab'))),
+      fld('Site icons', h('select', {onchange: e => st.favicons = e.target.value === '1'}, h('option', {value: '1', selected: st.favicons}, 'Show (via Google icon service)'), h('option', {value: '0', selected: !st.favicons}, 'Letters only (fully offline)')))),
+
+    h('div', {class: 'sect'}, 'Background'),
+    prev,
+    h('div', {class: 'row'}, bgUrl, h('button', {type: 'button', class: 'btn', onclick: () => bgFile.click()}, 'Upload…'), h('button', {type: 'button', class: 'btn', onclick: () => setBg('')}, 'None'), bgFile),
+    h('div', {class: 'hint msg-muted'}, 'Uploads are resized and stored inside the file, so they sync with it.'),
+    h('div', {class: 'row'},
+      fld('Dim', h('input', {type: 'range', min: 0, max: .9, step: .05, value: st.bgDim, oninput: e => { st.bgDim = +e.target.value; live(); }})),
+      fld('Blur', h('input', {type: 'range', min: 0, max: 30, step: 1, value: st.bgBlur, oninput: e => { st.bgBlur = +e.target.value; live(); }}))),
+
+    h('div', {class: 'sect'}, 'Network'),
+    fld('Relay for page titles and feeds (optional)', h('div', {class: 'row'}, relay, h('button', {type: 'button', class: 'btn', onclick: async () => {
+      relayStatus.textContent = 'Testing…'; const t = await fetchTitle('https://example.com/'); relayStatus.textContent = t ? `Works — got “${t}”` : 'No response — check the address.'; }}, 'Test')),
+      'Use {url} where the target address goes. Without a relay, links are named from their address and only feeds that allow it will load.'),
+    relayStatus,
+
+    h('div', {class: 'sect'}, 'File & sync'),
+    h('div', {class: 'row', style: {flexWrap: 'wrap', justifyContent: 'flex-start'}}, linked),
+    h('div', {class: 'row', style: {flexWrap: 'wrap', justifyContent: 'flex-start'}},
+      FSA ? h('button', {type: 'button', class: 'btn', onclick: async () => { await linkFile(); linked.textContent = fileHandle ? `Linked to ${fileHandle.name}` : 'Not linked'; }}, fileHandle ? 'Re-link file…' : 'Link file…') : null,
+      FSA && fileHandle ? h('button', {type: 'button', class: 'btn', onclick: async () => { await unlinkFile(); linked.textContent = 'Not linked in this browser'; }}, 'Unlink') : null,
+      h('button', {type: 'button', class: 'btn', onclick: downloadCopy}, 'Download copy')),
+    h('div', {class: 'row'},
+      fld('Auto-save', h('select', {onchange: e => st.autosave = e.target.value === '1'}, h('option', {value: '1', selected: st.autosave}, 'On — save to file automatically'), h('option', {value: '0', selected: !st.autosave}, 'Off — save with Ctrl+S'))),
+      fld('This device’s name', dev, 'Shown when another device sees your changes.')),
+
+    h('div', {class: 'sect'}, 'Updates'),
+    h('div', {class: 'row'},
+      fld(`Updates · ${buildLabel()}`, h('select', {onchange: e => st.updates = e.target.value}, h('option', {value: 'notify', selected: st.updates !== 'off'}, 'Tell me when a new version is out'), h('option', {value: 'off', selected: st.updates === 'off'}, 'Don’t check for updates'))),
+      h('button', {type: 'button', class: 'btn', style: {alignSelf: 'flex-end'}, onclick: () => { closeModal(); checkForUpdate({manual: true}); }}, 'Check now')),
+    h('div', {class: 'hint msg-muted'}, 'Updates replace only the program; your links, notes, events and settings are kept.'),
+    h('div', {class: 'sect'}, 'Import / export'),
+    h('div', {class: 'row', style: {flexWrap: 'wrap', justifyContent: 'flex-start'}},
+      h('button', {type: 'button', class: 'btn', onclick: importBookmarks}, 'Import browser bookmarks…'),
+      h('button', {type: 'button', class: 'btn', onclick: exportJson}, 'Export settings (.json)'),
+      h('button', {type: 'button', class: 'btn', onclick: importJson}, 'Import settings…'),
+      h('button', {type: 'button', class: 'btn', onclick: clearCaches}, 'Clear cached feeds & weather'),
+      h('button', {type: 'button', class: 'btn', onclick: () => { closeModal(); refreshIcons(); }}, 'Re-download site icons'))
+  ], [
+    h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
+    h('button', {class: 'btn primary', onclick: () => { applied = true; const n = dev.value.trim(); if (n) localStorage.setItem(LS.device, n); closeModal(); commit(); }}, 'Apply')
+  ], {wide: true, onClose: () => { if (!applied) { const o = JSON.parse(snap); for (const k of Object.keys(S.settings)) if (!(k in o)) delete S.settings[k]; Object.assign(S.settings, o); applyTheme(); tickClock(); } }});
+}
+function shrinkImage(file, max = 2560, q = .82) {
+  return new Promise((res, rej) => {
+    const r = new FileReader(); r.onerror = rej;
+    r.onload = () => { const img = new Image(); img.onerror = rej; img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height)); const c = h('canvas', {width: Math.round(img.width * k), height: Math.round(img.height * k)});
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); const out = c.toDataURL('image/jpeg', q);
+      toast(`Background stored in file (${Math.round(out.length / 1024)} KB)`); res(out); }; img.src = r.result; };
+    r.readAsDataURL(file);
+  });
+}
+function pickFile(accept) { return new Promise(res => { const i = h('input', {type: 'file', accept, onchange: () => res(i.files[0] || null)}); i.click(); }); }
+async function importBookmarks() {
+  const f = await pickFile('.html,.htm'); if (!f) return;
+  const d = new DOMParser().parseFromString(await f.text(), 'text/html');
+  const blocks = [];
+  const walk = (dl, path) => {
+    const items = [];
+    for (const dt of dl.children) {
+      if (dt.tagName !== 'DT') continue;
+      const a = dt.querySelector(':scope > a'), h3 = dt.querySelector(':scope > h3');
+      if (a) { const u = safeUrl(a.getAttribute('href')); if (u) items.push({id: uid(), title: a.textContent.trim() || guessTitle(u), url: u}); }
+      else if (h3) { const sub = dt.querySelector(':scope > dl'); if (sub) walk(sub, [...path, h3.textContent.trim()]); }
+    }
+    if (items.length) blocks.unshift({id: uid(), type: 'links', span: 3, view: 'list', title: path.slice(-2).join(' / ') || 'Bookmarks', items});
+  };
+  const top = d.querySelector('dl'); if (top) walk(top, []);
+  if (!blocks.length) { toast('No bookmarks found in that file'); return; }
+  const np = {id: uid(), name: 'Imported', blocks}; layoutMissing(np, 12); S.pages.push(np); pageIdx = S.pages.length - 1;
+  closeModal(); commit(); toast(`Imported ${blocks.reduce((n, b) => n + b.items.length, 0)} bookmarks into ${blocks.length} blocks`);
+}
+function exportJson() {
+  const a = h('a', {href: URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], {type: 'application/json'})), download: 'homepage-settings.json'});
+  document.body.append(a); a.click(); a.remove();
+}
+async function importJson() {
+  const f = await pickFile('.json,application/json'); if (!f) return;
+  try { const cfg = normalize(JSON.parse(await f.text()));
+    if (!(await confirmModal('Import settings', 'Replace all pages, blocks and settings with the imported ones?', 'Replace', true))) return;
+    S = cfg; pageIdx = 0; commit(); toast('Settings imported');
+  } catch (e) { toast('Not a valid settings file'); }
+}
+function clearCaches() { Object.keys(localStorage).filter(k => k.startsWith(LS.cache)).forEach(k => localStorage.removeItem(k)); toast('Caches cleared'); render(); }
+
+/* ===================================================================
+   UPDATES — every push to GitHub that changes LaunchPad.html is a new release.
+   The page asks GitHub for the latest commit that touched LaunchPad.html and compares it with
+   the commit it was last updated to (cfg.code.commit, stored in the settings so every PC agrees).
+   Updating replaces only the program; the settings block is kept exactly as it is.
+   =================================================================== */
+const GH_REPO = 'mgrussell71/LaunchPad', GH_BRANCH = 'main', GH_FILE = 'LaunchPad.html';
+const UPDATE_REPO = `https://github.com/${GH_REPO}`;
+const currentCommit = () => (S.code && S.code.commit) || null;
+const buildLabel = () => S.code && S.code.commit ? `build ${S.code.commit.slice(0, 7)} (${new Date(S.code.date).toLocaleDateString()})` : 'build unknown';
+async function fetchCommits() {
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/commits?path=${GH_FILE}&sha=${GH_BRANCH}&per_page=30`,
+    {cache: 'no-store', credentials: 'omit', headers: {Accept: 'application/vnd.github+json'}});
+  if (r.status === 403 || r.status === 429) throw new Error('GitHub is busy — try again in a few minutes');
+  if (!r.ok) throw new Error('GitHub returned ' + r.status);
+  const list = await r.json();
+  if (!Array.isArray(list) || !list.length) throw new Error('no releases found');
+  return list.map(c => ({sha: c.sha, date: c.commit?.committer?.date || c.commit?.author?.date, msg: (c.commit?.message || '').trim()}));
+}
+async function fetchRelease(sha) {
+  const r = await fetch(`https://raw.githubusercontent.com/${GH_REPO}/${sha}/${GH_FILE}`, {cache: 'no-store', credentials: 'omit'});
+  if (!r.ok) throw new Error('GitHub returned ' + r.status);
+  const html = await r.text();
+  if (!html.includes(CFG_OPEN) || !readConfigFromText(html)) throw new Error('the download did not look like a LaunchPad file');
+  return html;
+}
+async function checkForUpdate({manual = false} = {}) {
+  if (!manual) {
+    if (S.settings.updates === 'off' || !navigator.onLine) return;
+    if (Date.now() - (+localStorage.getItem('hp-update-check') || 0) < 864e5) return;
+  }
+  localStorage.setItem('hp-update-check', Date.now());
+  try {
+    const commits = await fetchCommits(), latest = commits[0];
+    if (latest.sha === currentCommit()) { if (manual) toast(`You’re up to date (${buildLabel()})`); return; }
+    if (!manual && localStorage.getItem('hp-update-skip') === latest.sha) return;
+    const i = commits.findIndex(c => c.sha === currentCommit());
+    const changes = i < 0 ? commits.slice(0, 10) : commits.slice(0, i);
+    showBanner(`A LaunchPad update is available (${changes.length} change${changes.length === 1 ? '' : 's'}).`, [
+      h('button', {class: 'btn sm', onclick: () => { localStorage.setItem('hp-update-skip', latest.sha); hideBanner(); }}, 'Skip this one'),
+      h('button', {class: 'btn sm primary', onclick: () => updateDialog(latest, changes, i < 0)}, 'See what’s new')]);
+    if (manual) updateDialog(latest, changes, i < 0);
+  } catch (e) { if (manual) toast('Couldn’t check for updates: ' + e.message, 5000); }
+}
+function updateDialog(latest, changes, unknownBase) {
+  const list = h('ul', {style: {margin: 0, paddingLeft: '20px', maxHeight: '40vh', overflow: 'auto'}},
+    changes.map(c => h('li', {style: {marginBottom: '6px'}}, h('b', {}, c.msg.split('\n')[0]), ' ',
+      h('span', {class: 'msg-muted'}, new Date(c.date).toLocaleDateString()),
+      c.msg.includes('\n') ? h('div', {class: 'msg-muted', style: {whiteSpace: 'pre-wrap'}}, c.msg.split('\n').slice(1).join('\n').trim()) : null)));
+  modal('Update LaunchPad', [
+    h('p', {style: {margin: 0}}, 'Your links, notes, events, pages and settings stay exactly as they are — only the program part of the file is replaced. A backup copy of your current file is downloaded first.'),
+    h('div', {class: 'sect'}, unknownBase ? 'Recent changes' : 'What’s new'), list,
+    h('p', {class: 'msg-muted', style: {margin: 0}}, `You have ${buildLabel()}. `, h('a', {href: UPDATE_REPO + '/commits/' + GH_BRANCH, target: '_blank', rel: 'noopener'}, 'Full history on GitHub'))
+  ], [h('button', {class: 'btn', onclick: closeModal}, 'Not now'), h('button', {class: 'btn primary', onclick: () => { closeModal(); applyUpdate(latest); }}, 'Update now')], {wide: true});
+}
+function downloadText(text, name) { const a = h('a', {href: URL.createObjectURL(new Blob([text], {type: 'text/html'})), download: name}); document.body.append(a); a.click(); a.remove(); }
+async function applyUpdate(latest) {
+  let html; try { html = await fetchRelease(latest.sha); } catch (e) { toast('Update failed: ' + e.message, 6000); return; }
+  const stem = myFileName().replace(/\.html?$/i, '');
+  // 1. Get the current settings exactly as stored (save pending edits first when possible)
+  let currentText = null;
+  if (FSA && (fileHandle || await firstLinkPrompt()) && await havePermission(true)) {
+    if (dirty) await saveToFile({interactive: true});
+    if (conflict) { toast('Resolve the “changed on another device” message first, then update.', 6000); return; }
+    currentText = await (await fileHandle.getFile()).text();
+  }
+  const cfgSource = currentText || replaceConfigInText(PRISTINE, S);
+  const cfg = readConfigFromText(cfgSource);
+  if (!cfg) { toast('Update stopped: your settings could not be read.', 6000); return; }
+  // 2. Backup, then splice: new code + your settings (only the "code" stamp is updated)
+  downloadText(cfgSource, `${stem}-backup-${new Date().toISOString().slice(0, 10)}.html`);
+  cfg.code = {commit: latest.sha, date: latest.date};
+  const updated = replaceConfigInText(html, cfg);
+  // 3. Write it back (or hand over a file to replace manually)
+  if (currentText != null) {
+    try { const w = await fileHandle.createWritable(); await w.write(updated); await w.close(); }
+    catch (e) { toast('Update failed: ' + e.message, 6000); return; }
+    localStorage.removeItem(LS.draft); localStorage.removeItem('hp-update-skip');
+    toast('Updated — reloading…'); setTimeout(() => location.reload(), 900);
+  } else {
+    downloadText(updated, myFileName());
+    modal('Almost done', h('p', {}, `Your browser can’t write files, so the updated page was downloaded with your settings inside. Replace your current “${myFileName()}” with it, then reopen it.`), [h('button', {class: 'btn primary', onclick: closeModal}, 'OK')]);
+  }
+}
+
+function helpDialog() {
+  const k = s => h('span', {class: 'kbd'}, s);
+  modal('Help', h('div', {class: 'help'},
+    h('div', {class: 'sect'}, 'Adding links'),
+    h('ul', {}, h('li', {}, 'Paste a URL anywhere on the page (Ctrl+V) to open quick add. Several URLs at once work too.'),
+      h('li', {}, 'Drag a link, or the address-bar icon, from another tab onto a block.'),
+      h('li', {}, 'Names come from the address. Set a relay in Settings to fetch real page titles. You can edit any name.')),
+    h('div', {class: 'sect'}, 'Layout'),
+    h('p', {}, 'Press ', h('span', {class: 'kbd'}, 'E'), ' for edit mode. Drag a block by its header to place it anywhere on the 12-column grid; drag the bottom-right corner to resize. Blocks in the way are pushed down. Settings → Tidy closes leftover gaps.'),
+    h('div', {class: 'sect'}, 'Upcoming events'),
+    h('p', {}, 'Add an “Upcoming events” block for birthdays, anniversaries, holidays and reminders. Click any row to edit it; the ✓ on reminders checks them off. The list icon on the block shows every event and lets you paste many at once.'),
+    h('div', {class: 'sect'}, 'Quote & On this day'),
+    h('p', {}, '“Quote of the day” pulls a random quote from DummyJSON when online (or a built-in list offline). “On this day” shows events from Wikipedia’s On This Day feed for today’s date; both refresh daily and have a refresh icon.'),
+    h('div', {class: 'sect'}, 'Keyboard'),
+    h('ul', {}, h('li', {}, k('/'), ' find a link · ', k('S'), ' search box · ', k('E'), ' edit layout · ', k('A'), ' add links'),
+      h('li', {}, k('Ctrl+S'), ' save to file · ', k('Alt+1…9'), ' switch page · ', k('Tab'), ' in an empty search box cycles engines'),
+      h('li', {}, 'In the find box, ', k('Enter'), ' opens the first match.')),
+    h('div', {class: 'sect'}, 'Sync'),
+    h('p', {}, 'Your layout lives inside this HTML file. In Edge or Chrome, link the file once per browser and changes are written straight back. OneDrive then syncs them to your other machines. Each browser also keeps unsaved changes until they are saved. If two machines change the file, you will be asked which version to keep.'),
+    h('p', {}, 'Firefox and Safari can’t write files. Use ', h('b', {}, 'Download copy'), ' and replace the OneDrive file.'),
+    h('div', {class: 'sect'}, 'Widgets'),
+    h('p', {}, h('b', {}, 'Web widget'), ' frames a page (use the site’s embed link). ', h('b', {}, 'HTML snippet'), ' runs a pasted embed code in a locked sandbox.'),
+    h('div', {class: 'sect'}, 'Set as your home page'),
+    h('p', {}, 'Open the file, copy the ', h('code', {}, 'file:///…'), ' address, and paste it into your browser’s “On startup → Open specific pages” and Home button settings. To use it on new tabs, use a “custom new tab” extension that points to the file.')
+  ), [h('button', {class: 'btn primary', onclick: closeModal}, 'Got it')]);
+}
+
+/* ===================================================================
+   GLOBAL EVENTS
+   =================================================================== */
+$('#btn-add').innerHTML = ICON.plus; $('#btn-edit').innerHTML = ICON.edit; $('#btn-settings').innerHTML = ICON.gear; $('#btn-help').innerHTML = ICON.help;
+$('#btn-add').onclick = () => quickAdd();
+$('#btn-addblock').onclick = addBlockDialog;
+$('#btn-edit').onclick = () => { editing = !editing; render(); };
+$('#btn-theme').onclick = () => { const o = ['auto', 'dark', 'light']; S.settings.theme = o[(o.indexOf(S.settings.theme) + 1) % 3]; applyTheme(); markDirty(); toast('Theme: ' + (S.settings.theme === 'auto' ? 'match system' : S.settings.theme)); };
+$('#btn-settings').onclick = settingsDialog;
+$('#btn-help').onclick = helpDialog;
+$('#savebtn').onclick = () => conflict ? saveToFile({interactive: true}) : saveToFile({interactive: true});
+$('#filter').addEventListener('input', applyFilter);
+$('#filter').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { const a = $$('.link').find(x => !x.classList.contains('hidden')); if (a) openUrl(a.href, e.ctrlKey); }
+  if (e.key === 'Escape') { e.target.value = ''; applyFilter(); e.target.blur(); }
+});
+$('#overlay').addEventListener('mousedown', e => { if (e.target.id === 'overlay') closeModal(); });
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => S.settings.theme === 'auto' && render());
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && modalOpen()) { closeModal(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveToFile({interactive: true}); return; }
+  if (modalOpen() || isTyping(document.activeElement) || e.ctrlKey || e.metaKey) return;
+  if (e.altKey && /^[1-9]$/.test(e.key)) { const i = +e.key - 1; if (S.pages[i]) { e.preventDefault(); switchPage(i); } return; }
+  if (e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (e.key === '/') { e.preventDefault(); $('#filter').focus(); }
+  else if (k === 's') { const q = $('.search input'); if (q) { e.preventDefault(); q.focus(); } }
+  else if (k === 'e') { editing = !editing; render(); }
+  else if (k === 'a') { e.preventDefault(); quickAdd(); }
+  else if (e.key === '?') helpDialog();
+});
+document.addEventListener('paste', e => {
+  if (modalOpen() || isTyping(document.activeElement)) return;
+  const urls = urlsFromText(e.clipboardData.getData('text'));
+  if (urls.length) { e.preventDefault(); quickAdd(urls.join('\n')); }
+});
+/* drop links onto empty space → quick add */
+let dragDepth = 0;
+const externalDrag = e => !e.dataTransfer.types.includes('application/x-hp-link') && !e.dataTransfer.types.includes('application/x-hp-block') && (e.dataTransfer.types.includes('text/uri-list') || e.dataTransfer.types.includes('text/plain'));
+document.addEventListener('dragenter', e => { if (externalDrag(e)) { dragDepth++; $('#dropzone').classList.add('show'); } });
+document.addEventListener('dragleave', e => { if (externalDrag(e) && --dragDepth <= 0) { dragDepth = 0; $('#dropzone').classList.remove('show'); } });
+document.addEventListener('dragover', e => { if (externalDrag(e)) e.preventDefault(); });
+document.addEventListener('drop', e => {
+  dragDepth = 0; $('#dropzone').classList.remove('show'); $$('.drop-target').forEach(x => x.classList.remove('drop-target'));
+  if (!externalDrag(e)) return; e.preventDefault();
+  const got = linksFromDataTransfer(e.dataTransfer); if (got.length) quickAdd(got.map(g => g.url).join('\n'));
+});
+/* dropzone hidden while over a links block (block handles drop itself) */
+document.addEventListener('dragover', e => { if (e.target.closest?.('.t-links')) $('#dropzone').classList.remove('show'); else if (externalDrag(e) && dragDepth) $('#dropzone').classList.add('show'); });
+
+window.addEventListener('focus', checkForExternalChange);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForExternalChange(); });
+window.addEventListener('beforeunload', e => { if (dirty && !FSA) { e.preventDefault(); e.returnValue = ''; } });
+setInterval(tickClock, 5000);
+/* Regular autosave: every 30 s, and when the tab is hidden, write pending changes to the file */
+setInterval(() => { if (dirty && !conflict && S.settings.autosave) saveToFile({interactive: false}); }, 30000);
+document.addEventListener('visibilitychange', () => { if (document.hidden && dirty && !conflict && S.settings.autosave) saveToFile({interactive: false}); });
+/* Browsers forget file-write permission between sessions. Re-ask once, on the first click or key press,
+   so autosave keeps working. Choosing "Allow on every visit" in the browser prompt makes it permanent. */
+let permAsked = false;
+const askWriteOnce = async () => {
+  if (permAsked || !fileHandle || !S.settings.autosave) return;
+  permAsked = true;
+  try { if ((await fileHandle.queryPermission({mode: 'readwrite'})) === 'prompt') { await fileHandle.requestPermission({mode: 'readwrite'}); if (dirty) saveToFile({interactive: false}); updateSaveBtn(); } } catch {}
+};
+document.addEventListener('pointerdown', askWriteOnce, true);
+document.addEventListener('keydown', askWriteOnce, true);
+
+/* ---------- boot ---------- */
+setTimeout(() => checkForUpdate(), 8000);
+seedIcons(S); seedIcons(embedded); saveIconsLocal();
+/* warm the icon cache for links on every page, a few seconds after startup */
+setTimeout(() => { if (!S.settings.favicons) return;
+  S.pages.forEach(pg => pg.blocks.forEach(b => (b.type === 'links' ? b.items : []).forEach(l => {
+    if (l.icon) return; const u = safeUrl(l.url); if (u && /^https?:/.test(u)) { const hst = hostOf(u); if (hst.includes('.')) requestIcon(hst); } }))); }, 3000);
+(async () => {
+  render();
+  await loadHandle(); updateSaveBtn();
+  if (staleDraft) showBanner('This browser has unsaved changes from an older version of the file.', [
+    h('button', {class: 'btn sm', onclick: () => { localStorage.removeItem(LS.draft); staleDraft = null; hideBanner(); }}, 'Discard'),
+    h('button', {class: 'btn sm primary', onclick: () => { S = normalize(staleDraft.config); staleDraft = null; hideBanner(); commit(); }}, 'Restore them')]);
+  else if (dirty && fileHandle && S.settings.autosave) saveToFile({interactive: false});
+  if (!FSA && !localStorage.getItem('hp-fsa-note')) { localStorage.setItem('hp-fsa-note', 1); showBanner('This browser can’t save into the file. Changes stay in this browser until you use Download copy. For one-click sync, open the page in Edge or Chrome.'); }
+})();
+</script>
+</body>
+</html>

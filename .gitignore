@@ -1,0 +1,35 @@
+# ---------------------------------------------------------------
+# LaunchPad: keep personal pages and data OUT of the repository.
+# Only the clean template (LaunchPad.html) is ever committed.
+# ---------------------------------------------------------------
+
+# Any HTML page except the template (personal copies, backups, exports)
+*.html
+*.htm
+!LaunchPad.html
+!docs/**/*.html
+
+# Common names for personal copies, just in case
+HomePage*
+*personal*
+*-backup-*
+personal/
+private/
+
+# Event lists, spreadsheets and exported settings
+Events*.txt
+*.xlsx
+*.xls
+*.csv
+homepage-settings.json
+*-settings.json
+
+# Office / OS clutter
+~$*
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# Editor / tool folders
+.vscode/
+.idea/
