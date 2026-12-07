@@ -866,6 +866,7 @@ function markDirty() {
   dirty = true;
   try { localStorage.setItem(LS.draft, JSON.stringify({baseRev, config: S, at: Date.now()})); } catch (e) { toast('Browser storage is full — save to file now'); }
   updateSaveBtn(); autosaveSoon();
+  if (navigator.userActivation?.isActive) askWriteOnce();   // change made by a click or key press
 }
 function commit() { markDirty(); render(); }
 
@@ -2405,14 +2406,18 @@ setInterval(tickClock, 5000);
 /* Regular autosave: every 30 s, and when the tab is hidden, write pending changes to the file */
 setInterval(() => { if (dirty && !conflict && S.settings.autosave) saveToFile({interactive: false}); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.hidden && dirty && !conflict && S.settings.autosave) saveToFile({interactive: false}); });
-/* Browsers forget file-write permission between sessions. Re-ask once, on the first click or key press,
-   so autosave keeps working. Choosing "Allow on every visit" in the browser prompt makes it permanent. */
-let permAsked = false;
-const askWriteOnce = async () => {
-  if (permAsked || !fileHandle || !S.settings.autosave) return;
-  permAsked = true;
-  try { if ((await fileHandle.queryPermission({mode: 'readwrite'})) === 'prompt') { await fileHandle.requestPermission({mode: 'readwrite'}); if (dirty) saveToFile({interactive: false}); updateSaveBtn(); } } catch {}
-};
+/* Browsers forget file-write permission between sessions. Ask again only when there is something to
+   save — the first time you change something — not on every visit. Asked at most once per visit. */
+var permAsked = false;
+async function askWriteOnce() {
+  if (permAsked || !dirty || !fileHandle || !S.settings.autosave) return;
+  try {
+    if ((await fileHandle.queryPermission({mode: 'readwrite'})) !== 'prompt') return;
+    permAsked = true;
+    await fileHandle.requestPermission({mode: 'readwrite'}); if (dirty) saveToFile({interactive: false}); updateSaveBtn();
+  } catch {}
+}
+/* changes left over from last visit: ask on the first click or key press */
 document.addEventListener('pointerdown', askWriteOnce, true);
 document.addEventListener('keydown', askWriteOnce, true);
 
