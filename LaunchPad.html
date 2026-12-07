@@ -61,6 +61,13 @@ body.has-bg #bgdim{opacity:var(--dim)}
 #greet .g2{color:var(--muted);font-size:16px;white-space:nowrap;display:flex;align-items:baseline;gap:12px}
 #greet .gd{order:1}
 #greet .gt{order:2;font:600 22px/1.1 var(--font-display);color:var(--fg);font-variant-numeric:tabular-nums}
+#greet .gl{color:var(--faint);font-size:12px;line-height:1.3;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#greet .gl[hidden]{display:none}
+#foot{text-align:center;font-size:11.5px;color:var(--muted);padding:0 16px 20px;margin-top:-40px;position:relative}
+#foot .pill{display:inline-block;padding:5px 14px;border-radius:999px;background:color-mix(in srgb,var(--bg) 78%,transparent);border:1px solid var(--border);backdrop-filter:blur(10px)}
+#foot a{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}
+#foot a:hover{color:var(--fg)}
+#foot .sep{margin:0 8px;opacity:.6}
 body.hdr-clock #greet .g1{display:none}
 body.hdr-clock #greet .gt{order:1;font:300 46px/1 var(--font-display);letter-spacing:-.01em}
 body.hdr-clock #greet .gd{order:2;font-size:19px}
@@ -301,7 +308,7 @@ textarea.f{resize:vertical;min-height:90px;font-family:var(--mono);font-size:12.
 <body>
 <div id="bg"></div><div id="bgdim"></div>
 <header id="topbar">
-  <div id="greet"><span class="g1"></span><span class="g2"><span class="gd"></span><span class="gt"></span></span></div>
+  <div id="greet"><span class="g1"></span><span class="g2"><span class="gd"></span><span class="gt"></span></span><span class="gl" hidden></span></div>
   <nav id="tabs"></nav>
   <div class="spacer"></div>
   <input id="filter" type="search" placeholder="Find a link…  ( / )" autocomplete="off">
@@ -315,6 +322,7 @@ textarea.f{resize:vertical;min-height:90px;font-family:var(--mono);font-size:12.
 </header>
 <div id="banner"><span class="msg"></span></div>
 <main id="board"></main>
+<footer id="foot"></footer>
 <div id="overlay"></div>
 <div id="toast"></div>
 <div id="dropzone">Drop to add link</div>
@@ -539,7 +547,7 @@ const LS = {
   device: 'hp-device',
   cache: 'hp-cache:'
 };
-const DEFAULT_SETTINGS = {title:'Home',theme:'auto',accent:'#3b82f6',bgImage:'',bgDim:.35,bgBlur:0,columns:4,favicons:true,relay:'',newTab:false,autosave:true,greeting:true,updates:'notify'};
+const DEFAULT_SETTINGS = {title:'Home',theme:'auto',accent:'#3b82f6',bgImage:'',bgDim:.35,bgBlur:0,columns:4,favicons:true,relay:'',newTab:false,autosave:true,greeting:true,updates:'notify',showLocation:true};
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -793,9 +801,15 @@ function replaceConfigInText(text, cfg) {
 }
 /* Settings schema. Updates must NEVER drop user data: when a release changes the shape of the
    settings, bump SCHEMA and add a step here that converts the old shape to the new one. */
-const SCHEMA = 1;
+const SCHEMA = 2;
 const MIGRATIONS = {
-  // 2: cfg => { /* convert version-1 settings to version 2 here */ },
+  /* 2: events that were added without a year and later given a real one kept "Year unknown" ticked,
+     so the year never showed. A year before last year can only have been typed in, so untick it. */
+  2: cfg => {
+    const cutoff = new Date().getFullYear() - 1;
+    for (const pg of cfg.pages || []) for (const b of pg.blocks || []) for (const ev of (b.type === 'events' && b.events) || [])
+      if (ev.noYear && +String(ev.date || '').slice(0, 4) < cutoff) delete ev.noYear;
+  },
 };
 function normalize(cfg) {
   cfg = cfg && typeof cfg === 'object' ? cfg : {};
@@ -1535,7 +1549,8 @@ function eventForm(ev) {
     if (!title.value.trim() || !date.value) { toast('A title and date are needed'); return null; }
     const out = JSON.parse(JSON.stringify(e));
     const dateChanged = date.value !== e.date || rep.value !== e.repeat;
-    Object.assign(out, {title: title.value.trim(), kind: kind.value, repeat: rep.value, date: date.value, noYear: noYear.checked, time: time.value, note: note.value.trim()});
+    const yearChanged = date.value.slice(0, 4) !== String(e.date || '').slice(0, 4);
+    Object.assign(out, {title: title.value.trim(), kind: kind.value, repeat: rep.value, date: date.value, noYear: noYear.checked && !(yearChanged && !!e.noYear), time: time.value, note: note.value.trim()});
     for (const k of ['time', 'note', 'noYear']) if (!out[k]) delete out[k];
     if (dateChanged) { delete out.done; delete out.doneUntil; }
     return out;
@@ -1752,6 +1767,41 @@ async function addLinks(list, block, beforeId = null) {
   if (changed) commit();
 }
 
+/* ---------- location under the date (browser geolocation → place name) ---------- */
+const GEO_KEY = 'hp-geo', GEO_TTL = 30 * 60e3;
+function showLocation(c) {
+  const el = $('#greet .gl'); if (!el) return;
+  if (!S.settings.showLocation || !c || !c.name) { el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false; el.textContent = '📍 ' + c.name;
+  el.title = `Your browser’s location (${c.lat.toFixed(3)}, ${c.lon.toFixed(3)}), updated ${new Date(c.at).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'})}`;
+}
+async function placeName(lat, lon) {
+  try {
+    const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`, {credentials: 'omit'});
+    if (r.ok) { const j = await r.json(); const city = j.city || j.locality, reg = j.principalSubdivision;
+      if (city || reg) return [city, reg].filter(Boolean).join(', ') + (j.countryCode && j.countryCode !== 'US' ? ', ' + j.countryCode : ''); }
+  } catch {}
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${lat}&lon=${lon}`, {credentials: 'omit'});
+    if (r.ok) { const a = (await r.json()).address || {}; const city = a.city || a.town || a.village || a.county, reg = a.state;
+      if (city || reg) return [city, reg].filter(Boolean).join(', '); }
+  } catch {}
+  return `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+}
+function refreshLocation(force = false) {
+  let c = null; try { c = JSON.parse(localStorage.getItem(GEO_KEY) || 'null'); } catch {}
+  showLocation(c);
+  if (!S.settings.showLocation || !navigator.geolocation) return;
+  if (!force && c && Date.now() - c.at < GEO_TTL) return;
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const lat = pos.coords.latitude, lon = pos.coords.longitude;
+    const near = c && Math.abs(c.lat - lat) < .01 && Math.abs(c.lon - lon) < .01;   // same spot: skip the lookup
+    const n = {lat, lon, at: Date.now(), name: near ? c.name : await placeName(lat, lon)};
+    try { localStorage.setItem(GEO_KEY, JSON.stringify(n)); } catch {}
+    showLocation(n);
+  }, () => {}, {maximumAge: 10 * 60e3, timeout: 20000});
+}
+
 /* ---------- clocks + greeting ---------- */
 function validTz(tz) { if (!tz) return true; try { new Intl.DateTimeFormat(undefined, {timeZone: tz}); return true; } catch { return false; } }
 function tickClock() {
@@ -1904,6 +1954,10 @@ function settingsDialog() {
       fld('Header', h('select', {onchange: e => { st.header = e.target.value; st.greeting = st.header === 'greeting'; live(); }}, (() => { const cur = st.header || (st.greeting ? 'greeting' : 'title');
         return [['greeting', 'Greeting + date and time'], ['title', 'Page title + date and time'], ['clock', 'Date and time only (large)']].map(([v, l]) => h('option', {value: v, selected: cur === v}, l)); })()))),
     h('div', {class: 'row'},
+      fld('Location under the date', h('select', {onchange: e => { st.showLocation = e.target.value === '1'; refreshLocation(st.showLocation); }},
+        h('option', {value: '1', selected: st.showLocation !== false}, 'Show (from your browser’s location)'), h('option', {value: '0', selected: st.showLocation === false}, 'Hide')),
+        'Your browser asks once. The place name is looked up from your coordinates by BigDataCloud.'), h('div')),
+    h('div', {class: 'row'},
       fld('Open links in', h('select', {onchange: e => st.newTab = e.target.value === '1'}, h('option', {value: '0', selected: !st.newTab}, 'Same tab'), h('option', {value: '1', selected: st.newTab}, 'New tab'))),
       fld('Site icons', h('select', {onchange: e => st.favicons = e.target.value === '1'}, h('option', {value: '1', selected: st.favicons}, 'Show (via Google icon service)'), h('option', {value: '0', selected: !st.favicons}, 'Letters only (fully offline)')))),
 
@@ -2000,7 +2054,38 @@ function clearCaches() { Object.keys(localStorage).filter(k => k.startsWith(LS.c
 const GH_REPO = 'mgrussell71/LaunchPad', GH_BRANCH = 'main', GH_FILE = 'LaunchPad.html';
 const UPDATE_REPO = `https://github.com/${GH_REPO}`;
 const currentCommit = () => (S.code && S.code.commit) || null;
-const buildLabel = () => S.code && S.code.commit ? `build ${S.code.commit.slice(0, 7)} (${new Date(S.code.date).toLocaleDateString()})` : 'build unknown';
+const APP_AUTHOR = 'Matt Russell';
+/* Version = how many releases (commits that changed LaunchPad.html) up to and including this one. */
+function versionLabel() {
+  const c = S.code; if (!c || !c.commit) return 'Version unknown';
+  const n = c.build || +localStorage.getItem('hp-build-' + c.commit) || null;
+  const d = c.date ? new Date(c.date).toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'}) : '';
+  return `Version ${n || c.commit.slice(0, 7)}${d ? ` (${d})` : ''}`;
+}
+const buildLabel = () => versionLabel().replace(/^Version/, 'version');
+async function fetchBuildNumber(sha) {
+  const url = n => `https://api.github.com/repos/${GH_REPO}/commits?path=${GH_FILE}&sha=${sha}&per_page=${n}`;
+  const opts = {cache: 'no-store', credentials: 'omit', headers: {Accept: 'application/vnd.github+json'}};
+  const r = await fetch(url(1), opts); if (!r.ok) throw new Error('GitHub returned ' + r.status);
+  const last = (r.headers.get('Link') || '').split(',').find(x => /rel="last"/.test(x));
+  const m = last && /[?&]page=(\d+)/.exec(last);
+  if (m) return +m[1];
+  const one = await r.json(); if (!Array.isArray(one) || !one.length) return null;
+  if (!r.headers.get('Link')) return 1;
+  const all = await (await fetch(url(100), opts)).json(); return Array.isArray(all) ? all.length : null;
+}
+function renderFooter() {
+  const f = $('#foot'); if (!f) return;
+  f.innerHTML = '';
+  const pill = h('span', {class: 'pill'}); f.append(pill);
+  pill.append('LaunchPad ', h('a', {href: '#', title: 'Check for updates', onclick: e => { e.preventDefault(); checkForUpdate({manual: true}); }}, versionLabel()),
+    h('span', {class: 'sep'}, '·'), 'by ' + APP_AUTHOR,
+    h('span', {class: 'sep'}, '·'), h('a', {href: UPDATE_REPO, target: '_blank', rel: 'noopener'}, 'github.com/' + GH_REPO));
+}
+async function fillBuildNumber() {
+  const c = S.code; if (!c || !c.commit || c.build || localStorage.getItem('hp-build-' + c.commit)) return;
+  try { const n = await fetchBuildNumber(c.commit); if (n) { localStorage.setItem('hp-build-' + c.commit, n); renderFooter(); } } catch {}
+}
 async function fetchCommits() {
   const r = await fetch(`https://api.github.com/repos/${GH_REPO}/commits?path=${GH_FILE}&sha=${GH_BRANCH}&per_page=30`,
     {cache: 'no-store', credentials: 'omit', headers: {Accept: 'application/vnd.github+json'}});
@@ -2049,7 +2134,6 @@ function updateDialog(latest, changes, unknownBase) {
 function downloadText(text, name) { const a = h('a', {href: URL.createObjectURL(new Blob([text], {type: 'text/html'})), download: name}); document.body.append(a); a.click(); a.remove(); }
 async function applyUpdate(latest) {
   let html; try { html = await fetchRelease(latest.sha); } catch (e) { toast('Update failed: ' + e.message, 6000); return; }
-  const stem = myFileName().replace(/\.html?$/i, '');
   // 1. Get the current settings exactly as stored (save pending edits first when possible)
   let currentText = null;
   if (FSA && (fileHandle || await firstLinkPrompt()) && await havePermission(true)) {
@@ -2061,8 +2145,9 @@ async function applyUpdate(latest) {
   const cfg = readConfigFromText(cfgSource);
   if (!cfg) { toast('Update stopped: your settings could not be read.', 6000); return; }
   // 2. Backup, then splice: new code + your settings (only the "code" stamp is updated)
-  downloadText(cfgSource, `${stem}-backup-${new Date().toISOString().slice(0, 10)}.html`);
+  downloadText(cfgSource, `LaunchPad-backup-${isoDay(new Date())}.html`);
   cfg.code = {commit: latest.sha, date: latest.date};
+  try { const n = await fetchBuildNumber(latest.sha); if (n) cfg.code.build = n; } catch {}
   const updated = replaceConfigInText(html, cfg);
   // 3. Write it back (or hand over a file to replace manually)
   if (currentText != null) {
@@ -2174,6 +2259,8 @@ document.addEventListener('keydown', askWriteOnce, true);
 
 /* ---------- boot ---------- */
 setTimeout(() => checkForUpdate(), 8000);
+renderFooter(); setTimeout(fillBuildNumber, 3000);
+refreshLocation(); setInterval(() => refreshLocation(), GEO_TTL);
 seedIcons(S); seedIcons(embedded); saveIconsLocal();
 /* warm the icon cache for links on every page, a few seconds after startup */
 setTimeout(() => { if (!S.settings.favicons) return;

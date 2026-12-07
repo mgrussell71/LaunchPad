@@ -44,7 +44,7 @@ $new = $src.Before + $tgt.Config + $src.After
 # keep your page's own <title>
 if ($tgtText -match '<title>([^<]*)</title>') { $t = $Matches[1]; $new = $new -replace '<title>[^<]*</title>', "<title>$t</title>" }
 
-$backup = Join-Path (Split-Path $tgtPath) ("{0}-backup-{1}.html" -f [IO.Path]::GetFileNameWithoutExtension($tgtPath), (Get-Date -Format 'yyyy-MM-dd-HHmm'))
+$backup = Join-Path (Split-Path $tgtPath) ("LaunchPad-backup-{0}.html" -f (Get-Date -Format 'yyyy-MM-dd-HHmm'))
 if ($PSCmdlet.ShouldProcess($tgtPath, "Replace code from $srcPath (backup: $backup)")) {
     [IO.File]::WriteAllText($backup, $tgtText, $utf8)
     [IO.File]::WriteAllText($tgtPath, $new, $utf8)
