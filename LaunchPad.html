@@ -886,10 +886,12 @@ async function loadHandle() {
   if (!FSA) return null;
   try { fileHandle = await idb.get(HKEY) || null; } catch { fileHandle = null; }
   if (fileHandle && location.protocol === 'file:' && fileHandle.name !== myFileName()) { fileHandle = null; relinkBanner(); }
+  else if (!fileHandle && location.protocol === 'file:' && S.settings.autosave) relinkBanner(true);
   return fileHandle;
 }
-function relinkBanner() {
-  showBanner(`This page is now “${myFileName()}”. Link it once in this browser so your changes keep saving to it.`, [
+function relinkBanner(neverLinked) {
+  showBanner(neverLinked ? `Link “${myFileName()}” once in this browser so your changes save into the file automatically.`
+    : `This page is now “${myFileName()}”. Link it once in this browser so your changes keep saving to it.`, [
     h('button', {class: 'btn sm primary', onclick: async () => { if (await linkFile()) { hideBanner(); if (dirty) saveToFile({interactive: false}); toast('Linked — changes save to ' + fileHandle.name); } }}, 'Link this file…')]);
 }
 async function linkFile() {
