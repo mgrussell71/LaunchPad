@@ -880,8 +880,18 @@ const idb = {
 };
 const HKEY = 'self:' + location.pathname;
 let fileHandle = null;
-async function loadHandle() { if (!FSA) return null; try { fileHandle = await idb.get(HKEY) || null; } catch { fileHandle = null; } return fileHandle; }
-const myFileName = () => decodeURIComponent(location.pathname.split('/').pop() || 'HomePage.html');
+const myFileName = () => decodeURIComponent(location.pathname.split('/').pop() || 'LaunchPad.html');
+/* If the page file was renamed (or moved), the browser's link points at a file that isn't this one any more. */
+async function loadHandle() {
+  if (!FSA) return null;
+  try { fileHandle = await idb.get(HKEY) || null; } catch { fileHandle = null; }
+  if (fileHandle && location.protocol === 'file:' && fileHandle.name !== myFileName()) { fileHandle = null; relinkBanner(); }
+  return fileHandle;
+}
+function relinkBanner() {
+  showBanner(`This page is now “${myFileName()}”. Link it once in this browser so your changes keep saving to it.`, [
+    h('button', {class: 'btn sm primary', onclick: async () => { if (await linkFile()) { hideBanner(); if (dirty) saveToFile({interactive: false}); toast('Linked — changes save to ' + fileHandle.name); } }}, 'Link this file…')]);
+}
 async function linkFile() {
   try {
     const [hnd] = await window.showOpenFilePicker({types: [{description: 'This home page (HTML)', accept: {'text/html': ['.html', '.htm']}}], multiple: false});
@@ -918,7 +928,10 @@ async function saveToFile({interactive = true, force = false} = {}) {
     const w = await fileHandle.createWritable(); await w.write(replaceConfigInText(text, S)); await w.close();
     baseRev = rev; dirty = false; conflict = false; localStorage.removeItem(LS.draft);
     if (interactive) toast('Saved to ' + fileHandle.name);
-  } catch (e) { toast('Save failed: ' + e.message, 5000); }
+  } catch (e) {
+    if (e.name === 'NotFoundError') { fileHandle = null; try { await idb.del(HKEY); } catch {} relinkBanner(); }
+    else toast('Save failed: ' + e.message, 5000);
+  }
   saving = false; updateSaveBtn();
 }
 async function firstLinkPrompt() {
