@@ -20,14 +20,14 @@
   --dim:.35; --blur:0px;
 }
 html[data-theme=dark]{
-  --bg:#0f1115; --fg:#e6e8ec; --muted:#9aa3b2; --faint:#6b7382;
+  --bg:#0f1115; --fg:#e6e8ec; --muted:#a7afbc; --faint:#8a93a1;
   --card:rgba(26,29,35,.74); --card-solid:#1b1e24; --border:rgba(255,255,255,.08);
   --hover:rgba(255,255,255,.07); --input:rgba(255,255,255,.06); --input-border:rgba(255,255,255,.12);
   --shadow:0 8px 28px rgba(0,0,0,.38); --danger:#f87171; --ok:#4ade80; --warn:#fbbf24;
   color-scheme:dark;
 }
 html[data-theme=light]{
-  --bg:#eef1f5; --fg:#1b1f24; --muted:#5d6675; --faint:#8a93a2;
+  --bg:#eef1f5; --fg:#1b1f24; --muted:#4f5866; --faint:#646c7b;
   --card:rgba(255,255,255,.8); --card-solid:#ffffff; --border:rgba(0,0,0,.08);
   --hover:rgba(0,0,0,.05); --input:rgba(0,0,0,.035); --input-border:rgba(0,0,0,.14);
   --shadow:0 8px 28px rgba(20,30,50,.12); --danger:#dc2626; --ok:#16a34a; --warn:#d97706;
@@ -54,23 +54,24 @@ body.has-bg #bgdim{opacity:var(--dim)}
    TOP BAR
    =================================================================== */
 #topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 24px;
-  background:color-mix(in srgb,var(--card-solid) 62%,transparent);backdrop-filter:blur(18px) saturate(150%);
+  background:var(--bar,color-mix(in srgb,var(--card-solid) 62%,transparent));backdrop-filter:blur(18px) saturate(150%);
   border-bottom:1px solid var(--border)}
 #greet{display:flex;flex-direction:column;min-width:0}
 #greet .g1{font:600 17px/1.2 var(--font-display);white-space:nowrap}
 #greet .g2{color:var(--muted);font-size:16px;white-space:nowrap;display:flex;align-items:baseline;gap:12px}
-#greet .gd{order:1}
+#greet .gdw{order:1;display:flex;flex-direction:column;min-width:0}
 #greet .gt{order:2;font:600 22px/1.1 var(--font-display);color:var(--fg);font-variant-numeric:tabular-nums}
-#greet .gl{color:var(--faint);font-size:12px;line-height:1.3;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#greet .gl{color:var(--muted);font-size:13px;line-height:1.3;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #greet .gl[hidden]{display:none}
 #foot{text-align:center;font-size:11.5px;color:var(--muted);padding:0 16px 20px;margin-top:-40px;position:relative}
-#foot .pill{display:inline-block;padding:5px 14px;border-radius:999px;background:color-mix(in srgb,var(--bg) 78%,transparent);border:1px solid var(--border);backdrop-filter:blur(10px)}
+#foot .pill{display:inline-block;padding:5px 14px;border-radius:999px;background:var(--bar,color-mix(in srgb,var(--bg) 78%,transparent));border:1px solid var(--border);backdrop-filter:blur(10px)}
 #foot a{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}
 #foot a:hover{color:var(--fg)}
 #foot .sep{margin:0 8px;opacity:.6}
 body.hdr-clock #greet .g1{display:none}
 body.hdr-clock #greet .gt{order:1;font:300 46px/1 var(--font-display);letter-spacing:-.01em}
-body.hdr-clock #greet .gd{order:2;font-size:19px}
+body.hdr-clock #greet .gdw{order:2}
+body.hdr-clock #greet .gd{font-size:19px}
 body.hdr-clock #greet .g2{display:flex}
 #tabs{display:flex;gap:4px;margin-left:12px;overflow-x:auto;scrollbar-width:none}
 .tab{border:0;background:transparent;padding:6px 12px;border-radius:999px;color:var(--muted);cursor:pointer;white-space:nowrap}
@@ -145,7 +146,8 @@ body.editing .addblock{display:inline-flex}
 .links.grid .link .ic{width:34px;height:34px;border-radius:9px;font-size:15px}
 .link .ic img{width:100%;height:100%;object-fit:contain}
 .link .lb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.links.grid .link .lb{font-size:12px;width:100%}
+.links.grid .link{justify-content:flex-start}
+.links.grid .link .lb{font-size:12px;width:100%;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;overflow-wrap:break-word;hyphens:auto}
 .link .x{position:absolute;top:2px;right:2px;display:none;width:20px;height:20px;border-radius:50%;border:0;background:var(--danger);color:#fff;cursor:pointer;font-size:12px;line-height:20px;padding:0}
 body.editing .link .x{display:block}
 body.editing .link{cursor:grab}
@@ -162,7 +164,7 @@ body.editing .link{cursor:grab}
 .notesbox>.notes{flex:1}
 .notes-view{flex:1;min-height:40px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:2px 0;cursor:text;overflow:auto}
 .notes-view.mono{font-family:var(--mono);font-size:13px}
-.notes-view a{color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.notes-view a{color:var(--accent-text,var(--accent));text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .notes-view .ph{color:var(--faint)}
 
 /* search */
@@ -200,7 +202,7 @@ body.editing .link{cursor:grab}
 .ev{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 6px;border-radius:9px;cursor:pointer}
 .ev:hover{background:var(--hover)}
 .ev .dt{text-align:center;border-radius:8px;background:var(--input);border:1px solid var(--border);padding:3px 0 4px;line-height:1.05}
-.ev .dt .mo{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.ev .dt .mo{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent-text,var(--accent))}
 .ev .dt .dd{font:600 18px/1.1 var(--font-display)}
 .ev .dt .wd{font-size:9.5px;color:var(--muted)}
 .ev .tt b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -209,8 +211,8 @@ body.editing .link{cursor:grab}
 .ev .tm{font-size:11.5px;color:var(--muted);white-space:nowrap}
 .ev .ck{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--input-border);background:transparent;color:var(--muted);cursor:pointer;font-size:12px;line-height:1;padding:0}
 .ev .ck:hover{border-color:var(--ok);color:var(--ok)}
-.ev.today .dt{background:var(--accent);border-color:var(--accent);color:#fff}
-.ev.today .dt .mo,.ev.today .dt .wd{color:#fff}
+.ev.today .dt{background:var(--accent-solid,var(--accent));border-color:var(--accent-solid,var(--accent));color:var(--on-accent,#fff)}
+.ev.today .dt .mo,.ev.today .dt .wd{color:var(--on-accent,#fff)}
 .ev.overdue .dt{border-color:var(--danger)}
 .ev.overdue .dt .mo,.ev.overdue small{color:var(--danger)}
 .evline{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid var(--border)}
@@ -230,7 +232,7 @@ input[type=date],input[type=time]{width:100%;padding:8px 10px;border-radius:var(
 .hist{display:flex;flex-direction:column;gap:2px}
 .hi{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;padding:5px 6px;border-radius:8px;align-items:start}
 a.hi:hover{background:var(--hover)}
-.hi .yr{font:600 14px/1.3 var(--font-display);color:var(--accent);font-variant-numeric:tabular-nums;text-align:right}
+.hi .yr{font:600 14px/1.3 var(--font-display);color:var(--accent-text,var(--accent));font-variant-numeric:tabular-nums;text-align:right}
 .hi .tx{font-size:13px;line-height:1.4}
 .hmore{display:block;margin-top:6px;font-size:12px;color:var(--muted);text-align:right}
 .hmore:hover{color:var(--fg)}
@@ -256,7 +258,8 @@ select option{background:var(--card-solid)}
 textarea.f{resize:vertical;min-height:90px;font-family:var(--mono);font-size:12.5px}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:var(--radius-sm);border:1px solid var(--input-border);background:var(--input);cursor:pointer;white-space:nowrap}
 .btn:hover{background:var(--hover)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary{background:var(--accent-solid,var(--accent));border-color:var(--accent-solid,var(--accent));color:var(--on-accent,#fff)}
+::placeholder{color:var(--muted);opacity:1}
 .btn.primary:hover{filter:brightness(1.08)}
 .btn.danger{color:var(--danger)}
 .btn.sm{padding:5px 10px;font-size:12.5px}
@@ -275,7 +278,7 @@ textarea.f{resize:vertical;min-height:90px;font-family:var(--mono);font-size:12.
 .row{display:flex;gap:10px;align-items:center}
 .row>*{flex:1}
 .row>.btn,.row>.iconbtn{flex:none}
-.sect{font:600 12px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-top:6px;padding-top:12px;border-top:1px solid var(--border)}
+.sect{font:600 12px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--accent-text,var(--accent));margin-top:6px;padding-top:12px;border-top:1px solid var(--border)}
 .sect:first-child{border-top:0;padding-top:0;margin-top:0}
 .typegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
 .typecard{text-align:left;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--input);cursor:pointer}
@@ -308,7 +311,7 @@ textarea.f{resize:vertical;min-height:90px;font-family:var(--mono);font-size:12.
 <body>
 <div id="bg"></div><div id="bgdim"></div>
 <header id="topbar">
-  <div id="greet"><span class="g1"></span><span class="g2"><span class="gd"></span><span class="gt"></span></span><span class="gl" hidden></span></div>
+  <div id="greet"><span class="g1"></span><span class="g2"><span class="gdw"><span class="gd"></span><span class="gl" hidden></span></span><span class="gt"></span></span></div>
   <nav id="tabs"></nav>
   <div class="spacer"></div>
   <input id="filter" type="search" placeholder="Find a link…  ( / )" autocomplete="off">
@@ -630,7 +633,9 @@ function guessTitle(href) {
   return name;
 }
 function hostOf(href) { try { return new URL(href).hostname; } catch { return ''; } }
-function colorFor(s) { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${x % 360} 55% 45%)`; }
+function colorFor(s) { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0;
+  const hue = x % 360; let l = 45; while (l > 20 && contrastRatio(hslRgb(hue, 55, l), [255, 255, 255]) < 4.5) l -= 2;
+  return `hsl(${hue} 55% ${l}%)`; }
 
 /* ---------- network (direct, then optional relay) ---------- */
 async function fetchWithTimeout(url, ms = 7000) {
@@ -998,6 +1003,56 @@ const fld = (label, input, hint) => h('div', {class: 'fld'}, h('label', {}, labe
 /* ===================================================================
    RENDERING
    =================================================================== */
+/* ---------- contrast: keep text readable whatever the theme, accent or background ---------- */
+function hexRgb(c) { c = String(c || '').trim().replace('#', ''); if (c.length === 3) c = [...c].map(x => x + x).join('');
+  const n = parseInt(c.slice(0, 6), 16); return isNaN(n) ? [59, 130, 246] : [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function hslRgb(h, s, l) { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  return [0, 8, 4].map(n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))))); }
+function relLum(rgb) { const f = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; return .2126 * f(rgb[0]) + .7152 * f(rgb[1]) + .0722 * f(rgb[2]); }
+function contrastRatio(a, b) { const x = relLum(a), y = relLum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v * t + b[i] * (1 - t)));   // t = share of a
+const rgbHex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+/* Brightest and darkest parts of the background picture (sampled small, like the blur behind the glass). */
+const bgStats = {src: null, val: undefined, waiting: false};
+function analyzeBg(src) {
+  if (bgStats.src === src) return bgStats.val;
+  bgStats.src = src; bgStats.val = undefined;
+  const im = new Image(); if (!/^data:|^blob:/.test(src)) im.crossOrigin = 'anonymous';
+  im.onload = () => { try {
+      const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d', {willReadFrequently: true});
+      x.drawImage(im, 0, 0, 48, 48); const d = x.getImageData(0, 0, 48, 48).data, px = [];
+      for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
+      px.sort((a, b) => relLum(a) - relLum(b));
+      bgStats.val = {lo: px[Math.floor(px.length * .03)], hi: px[Math.floor(px.length * .97)]};
+    } catch { bgStats.val = null; }
+    if (bgStats.src === src) applyTheme(); };
+  im.onerror = () => { bgStats.val = null; if (bgStats.src === src) applyTheme(); };
+  im.src = src; return undefined;
+}
+function applyContrast(mode) {
+  const st = S.settings, root = document.documentElement, cs = getComputedStyle(root), v = n => hexRgb(cs.getPropertyValue(n));
+  const bg = v('--bg'), solid = v('--card-solid'), fg = v('--fg'), muted = v('--muted'), faint = v('--faint');
+  const accent = hexRgb(st.accent || '#3b82f6'), dark = mode === 'dark', toward = dark ? [255, 255, 255] : [0, 0, 0];
+  // accent used as text: nudge toward white (dark) / black (light) until it reads on a card
+  let at = accent; for (let t = 1; t > 0 && contrastRatio(at, solid) < 5.5; t -= .05) at = mixRgb(accent, toward, t);
+  root.style.setProperty('--accent-text', rgbHex(at));
+  // accent as a button/badge: white text on a deepened accent, or dark text if the accent is very light
+  let as = accent, on = '#ffffff';
+  if (contrastRatio(accent, [255, 255, 255]) >= 3) { for (let t = 1; t > 0 && contrastRatio(as, [255, 255, 255]) < 4.5; t -= .04) as = mixRgb(accent, [0, 0, 0], t); }
+  else on = '#111111';
+  root.style.setProperty('--accent-solid', rgbHex(as)); root.style.setProperty('--on-accent', on);
+  // worst spot behind the glass: brightest part of the picture in dark mode, darkest in light mode
+  let worst;
+  if (st.bgImage) { const s = analyzeBg(st.bgImage); worst = s ? (dark ? s.hi : s.lo) : (s === null ? toward : null); }
+  else worst = mixRgb(accent, bg, .25);
+  if (!worst) { root.style.removeProperty('--card'); root.style.removeProperty('--bar'); return; }   // picture still loading; called again when ready
+  if (st.bgImage) worst = mixRgb(bg, worst, Math.min(1, Math.max(0, +(st.bgDim ?? .35))));   // the "dim" overlay
+  const need = (alpha, base) => { const behind = mixRgb(solid, worst, alpha); return [fg, muted, faint, at].every(c => contrastRatio(c, behind) >= 4.6) ? alpha : null; };
+  const pick = base => { for (let a = base; a < 1; a += .01) if (need(a)) return a; return 1; };
+  const a = pick(dark ? .74 : .8), b = pick(.62);
+  root.style.setProperty('--card', `rgba(${solid.join(',')},${a.toFixed(2)})`);
+  root.style.setProperty('--bar', `rgba(${solid.join(',')},${b.toFixed(2)})`);
+}
 function applyTheme() {
   const st = S.settings;
   const mode = st.theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : st.theme;
@@ -1005,6 +1060,7 @@ function applyTheme() {
   document.documentElement.style.setProperty('--accent', st.accent || '#3b82f6');
   document.documentElement.style.setProperty('--dim', st.bgDim ?? .35);
   document.documentElement.style.setProperty('--blur', (st.bgBlur || 0) + 'px');
+  applyContrast(mode);
   const bg = $('#bg');
   if (st.bgImage) { bg.style.backgroundImage = `url("${st.bgImage.replace(/"/g, '%22')}")`; document.body.classList.add('has-bg'); }
   else { bg.style.backgroundImage = ''; document.body.classList.remove('has-bg'); }
@@ -1051,6 +1107,20 @@ function render() {
   for (const b of blocks) board.append(renderBlock(b));
   if (editing || !blocks.length) { const t = h('button', {class: 'addtile', onclick: addBlockDialog}, editing ? '+ Add block' : 'This page is empty — click to add a block'); setPlace(t, {x: 0, y: bottom, w: 3, h: 14}); board.append(t); }
   applyFilter(); updateSaveBtn(); tickClock();
+  requestAnimationFrame(fitWrappedLinks);
+}
+/* Link names in tile view wrap onto extra lines. If that leaves a tile block a little short
+   (up to ~3 lines), grow it so nothing is hidden; a block you made much smaller still scrolls. */
+function fitWrappedLinks() {
+  if ($('#filter').value.trim()) return;
+  let changed = false;
+  for (const el of $$('#board section.t-links')) {
+    const b = page().blocks.find(x => x.id === el.dataset.id), bb = $('.bb', el);
+    if (!b || b.collapsed || !bb || !$('.links.grid', bb)) continue;
+    const extra = bb.scrollHeight - bb.clientHeight;
+    if (extra > 2 && extra <= 48) { b.pos.h += Math.ceil(extra / 8); resolveCollisions(page().blocks, b); changed = true; }
+  }
+  if (changed) { markDirty(); render(); }
 }
 
 function renderBlock(b) {
@@ -1768,23 +1838,25 @@ async function addLinks(list, block, beforeId = null) {
 }
 
 /* ---------- location under the date (browser geolocation → place name) ---------- */
-const GEO_KEY = 'hp-geo', GEO_TTL = 30 * 60e3;
+const GEO_KEY = 'hp-geo2', GEO_TTL = 30 * 60e3;
 function showLocation(c) {
   const el = $('#greet .gl'); if (!el) return;
   if (!S.settings.showLocation || !c || !c.name) { el.hidden = true; el.textContent = ''; return; }
-  el.hidden = false; el.textContent = '📍 ' + c.name;
+  el.hidden = false; el.textContent = c.name;
   el.title = `Your browser’s location (${c.lat.toFixed(3)}, ${c.lon.toFixed(3)}), updated ${new Date(c.at).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'})}`;
 }
 async function placeName(lat, lon) {
   try {
     const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`, {credentials: 'omit'});
     if (r.ok) { const j = await r.json(); const city = j.city || j.locality, reg = j.principalSubdivision;
-      if (city || reg) return [city, reg].filter(Boolean).join(', ') + (j.countryCode && j.countryCode !== 'US' ? ', ' + j.countryCode : ''); }
+      const us = j.countryCode === 'US', st = us && /^US-([A-Z]{2})$/.exec(j.principalSubdivisionCode || '');
+      if (city || reg) return [city, st ? st[1] : reg].filter(Boolean).join(', ') + (j.countryCode && !us ? ', ' + j.countryCode : ''); }
   } catch {}
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${lat}&lon=${lon}`, {credentials: 'omit'});
     if (r.ok) { const a = (await r.json()).address || {}; const city = a.city || a.town || a.village || a.county, reg = a.state;
-      if (city || reg) return [city, reg].filter(Boolean).join(', '); }
+      const st = /^US-([A-Z]{2})$/.exec(a['ISO3166-2-lvl4'] || '');
+      if (city || reg) return [city, st ? st[1] : reg].filter(Boolean).join(', '); }
   } catch {}
   return `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
 }
