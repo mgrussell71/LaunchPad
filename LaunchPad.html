@@ -148,6 +148,10 @@ body.editing .addblock{display:inline-flex}
 .link .ic{width:20px;height:20px;flex:none;border-radius:5px;display:grid;place-items:center;font:700 11px var(--font);color:#fff;overflow:hidden}
 .links.grid .link .ic{width:34px;height:34px;border-radius:9px;font-size:15px}
 .link .ic img{width:100%;height:100%;object-fit:contain}
+.link .ic.ic-flip img{filter:invert(1)}
+.link .ic.ic-light,.link .ic.ic-dark{padding:12%}
+.link .ic.ic-light{background:#f3f4f6!important}
+.link .ic.ic-dark{background:#22262d!important}
 .link .lb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .links.grid .link{justify-content:flex-start}
 .links.grid .link .lb{font-size:12px;width:100%;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;overflow-wrap:break-word;hyphens:auto}
@@ -1749,15 +1753,53 @@ async function fetchIcon(host) {
     return webp.startsWith('data:image/webp') ? webp : cv.toDataURL('image/png');
   } catch { return null; } finally { clearTimeout(t); }
 }
+/* Icons that blend into the block (a black GitHub mark in dark mode, a white logo in light mode):
+   the page looks at the icon's pixels once and remembers the result. Black/white logos are flipped;
+   coloured ones get a small light or dark tile. A link's "Icon background" setting overrides this. */
+const TONE_LS = 'hp-icon-tone2';
+let TONES = {}; try { TONES = JSON.parse(localStorage.getItem(TONE_LS) || '{}') || {}; } catch {}
+function measureTone(img) {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d', {willReadFrequently: true});
+    x.drawImage(img, 0, 0, 32, 32); const d = x.getImageData(0, 0, 32, 32).data;
+    // how much of the icon stands out (2:1) against a dark card and against a light card
+    const DARK = [27, 30, 36], LIGHT = [255, 255, 255];
+    let w = 0, sat = 0, vd = 0, vl = 0;
+    for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; if (a < .05) continue;
+      const px = [d[i], d[i + 1], d[i + 2]], onD = mixRgb(px, DARK, a), onL = mixRgb(px, LIGHT, a);
+      w += a; sat += (Math.max(...px) - Math.min(...px)) * a;
+      if (contrastRatio(onD, DARK) >= 2) vd++; if (contrastRatio(onL, LIGHT) >= 2) vl++; }
+    if (!w) return null;
+    return {mono: sat / w < 28, vd: +(vd / 1024).toFixed(3), vl: +(vl / 1024).toFixed(3)};
+  } catch { return null; }                                   // picture from a site that doesn't allow reading it
+}
+function iconTreatment(tone, pref) {
+  if (pref && pref !== 'auto') return pref === 'none' ? '' : pref;
+  if (!tone) return '';
+  const dark = relLum(hexRgb(getComputedStyle(document.documentElement).getPropertyValue('--card-solid'))) < .2;
+  if ((dark ? tone.vd : tone.vl) >= .08) return '';          // enough of it stands out already
+  if (tone.mono) return 'flip';
+  return dark ? 'light' : 'dark';
+}
+function toneIcon(ic, img) {
+  const key = ic.dataset.toneKey, pref = ic.dataset.iconBg;
+  const apply = tone => { ic.classList.remove('ic-flip', 'ic-light', 'ic-dark'); const t = iconTreatment(tone, pref); if (t) ic.classList.add('ic-' + t); };
+  if (pref && pref !== 'auto') return apply(null);
+  if (key && key in TONES) return apply(TONES[key]);
+  const run = () => { const tone = measureTone(img); if (key) { TONES[key] = tone; try { localStorage.setItem(TONE_LS, JSON.stringify(TONES)); } catch {} } apply(tone); };
+  img.complete && img.naturalWidth ? run() : img.addEventListener('load', run, {once: true});
+}
 function setIconImg(ic, src, checkSize) {
   const img = h('img', {src, alt: '', referrerpolicy: 'no-referrer'});
-  const show = () => { ic.textContent = ''; ic.style.background = 'transparent'; ic.append(img); };
+  const show = () => { ic.textContent = ''; ic.style.background = 'transparent'; ic.append(img); toneIcon(ic, img); };
   if (src.startsWith('data:')) show();
   else img.onload = () => { if (checkSize && img.naturalWidth <= 16) return; show(); };
 }
 function applyIcon(host) {
   const v = ICONS[host]; if (!v || !v.startsWith('data:')) return;
-  $$('.link .ic').forEach(ic => { if (ic.dataset.host === host && !ic.dataset.custom) setIconImg(ic, v, false); });
+  $$('.link .ic').forEach(ic => { if (ic.dataset.host === host && !ic.dataset.custom) {
+    let x = 0; for (let i = 0; i < v.length; i += 7) x = (x * 31 + v.charCodeAt(i)) >>> 0; ic.dataset.toneKey = 'h:' + host + ':' + x.toString(36) + v.length;
+    ic.querySelector('img')?.remove(); setIconImg(ic, v, false); } });
 }
 function refreshIcons() { ICONS = {}; saveIconsLocal(); S.iconCache = {}; markDirty(); render(); toast('Re-downloading site icons…'); }
 
@@ -1782,8 +1824,9 @@ function linkEl(b, l) {
   const a = h('a', {class: 'link', href, 'data-id': l.id, title: `${l.title}\n${l.url}`, target: S.settings.newTab ? '_blank' : null, rel: 'noopener', draggable: 'true'});
   const host = hostOf(href);
   const ic = h('span', {class: 'ic', style: {background: colorFor(host || l.title)}}, (l.title || host || '?').trim().charAt(0).toUpperCase());
-  ic.dataset.host = host;
+  ic.dataset.host = host; if (l.iconBg) ic.dataset.iconBg = l.iconBg;
   const custom = l.icon ? safeUrl(l.icon) : null;
+  { const v = custom || ICONS[host] || ''; let x = 0; for (let i = 0; i < v.length; i += 7) x = (x * 31 + v.charCodeAt(i)) >>> 0; if (v && (custom || v.startsWith('data:'))) ic.dataset.toneKey = (custom ? 'u:' : 'h:' + host + ':') + x.toString(36) + v.length; }
   if (custom) { ic.dataset.custom = '1'; setIconImg(ic, custom, false); }
   else if (S.settings.favicons && /^https?:/.test(href) && host.includes('.')) {
     const v = ICONS[host];
@@ -1979,15 +2022,18 @@ function linkEditor(b, l) {
   const t = h('input', {type: 'text', value: l.title});
   const u = h('input', {type: 'url', value: l.url});
   const ic = h('input', {type: 'url', value: l.icon || '', placeholder: 'Automatic'});
+  const icbg = h('select', {}, [['auto', 'Automatic (fix icons that blend in)'], ['flip', 'Flip black ↔ white'], ['light', 'Light tile'], ['dark', 'Dark tile'], ['none', 'None']]
+    .map(([v, n]) => h('option', {value: v, selected: (l.iconBg || 'auto') === v}, n)));
   const targets = linkBlocks();
   const mv = h('select', {}, targets.map(({p, b: x}) => h('option', {value: x.id, selected: x === b}, (S.pages.length > 1 ? p.name + ' › ' : '') + (x.title || 'Links'))));
   const fetchBtn = h('button', {type: 'button', class: 'btn', onclick: async () => { fetchBtn.disabled = true; const nu = normalizeUrl(u.value) || u.value; const r = await fetchTitle(nu); fetchBtn.disabled = false; t.value = r || guessTitle(nu); if (!r) toast(S.settings.relay ? 'Could not read that page — used a name from the URL' : 'Used a name from the URL (add a relay to fetch real titles)'); }}, 'Auto-name');
-  modal('Edit link', [fld('Name', h('div', {class: 'row'}, t, fetchBtn)), fld('URL', u), fld('Icon URL (optional)', ic), fld('Block', mv)], [
+  modal('Edit link', [fld('Name', h('div', {class: 'row'}, t, fetchBtn)), fld('URL', u), h('div', {class: 'row'}, fld('Icon URL (optional)', ic), fld('Icon background', icbg)), fld('Block', mv)], [
     h('button', {class: 'btn danger left', onclick: () => { b.items = b.items.filter(x => x !== l); closeModal(); commit(); }}, 'Delete'),
     h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
     h('button', {class: 'btn primary', onclick: () => {
       const nu = normalizeUrl(u.value); if (!nu) { toast('That URL is not valid'); return; }
       l.url = nu; l.title = t.value.trim() || guessTitle(nu); const icv = safeUrl(ic.value.trim()); if (icv) l.icon = icv; else delete l.icon;
+      if (icbg.value === 'auto') delete l.iconBg; else l.iconBg = icbg.value;
       if (mv.value !== b.id) { const to = findBlock(mv.value).block; b.items = b.items.filter(x => x !== l); to.items.push(l); }
       closeModal(); commit(); }}, 'Save')
   ]);
