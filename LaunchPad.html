@@ -1225,7 +1225,7 @@ const TYPES = {
     }
   },
   notes: {
-    label: 'Live notes', desc: 'A scratchpad that saves into the file as you type.',
+    label: 'Notes / scratchpad', desc: 'Jot things down; saves into the file as you type. Links become clickable.',
     make: () => ({title: 'Notes', text: '', mono: false}),
     render(b) {
       /* Shown as text with clickable links; click anywhere else to edit. */
@@ -1494,7 +1494,7 @@ const TYPES = {
   },
   unknown: { label: 'Unknown', render: b => h('div', {class: 'msg-muted'}, `Unknown block type “${b.type}”.`) }
 };
-const ADDABLE = ['links', 'search', 'events', 'quote', 'history', 'spotify', 'notes', 'feed', 'weather', 'clocks', 'embed', 'html'];
+const ADDABLE = ['links', 'search', 'notes', 'events', 'quote', 'history', 'spotify', 'feed', 'weather', 'clocks', 'embed', 'html'];
 
 /* ---------- spotify helpers ---------- */
 const SPOTIFY_TYPES = ['playlist', 'album', 'track', 'artist', 'show', 'episode'];
@@ -2114,12 +2114,18 @@ function settingsDialog() {
       fld('Header', h('select', {onchange: e => { st.header = e.target.value; st.greeting = st.header === 'greeting'; live(); }}, (() => { const cur = st.header || (st.greeting ? 'greeting' : 'title');
         return [['greeting', 'Greeting + date and time'], ['title', 'Page title + date and time'], ['clock', 'Date and time only (large)']].map(([v, l]) => h('option', {value: v, selected: cur === v}, l)); })()))),
     h('div', {class: 'row'},
-      fld('Location under the date', h('select', {onchange: e => { st.showLocation = e.target.value === '1'; refreshLocation(st.showLocation); }},
-        h('option', {value: '1', selected: st.showLocation !== false}, 'Show (from your browser’s location)'), h('option', {value: '0', selected: st.showLocation === false}, 'Hide')),
-        'Your browser asks once. The place name is looked up from your coordinates by BigDataCloud.'), h('div')),
-    h('div', {class: 'row'},
       fld('Open links in', h('select', {onchange: e => st.newTab = e.target.value === '1'}, h('option', {value: '0', selected: !st.newTab}, 'Same tab'), h('option', {value: '1', selected: st.newTab}, 'New tab'))),
       fld('Site icons', h('select', {onchange: e => st.favicons = e.target.value === '1'}, h('option', {value: '1', selected: st.favicons}, 'Show (via Google icon service)'), h('option', {value: '0', selected: !st.favicons}, 'Letters only (fully offline)')))),
+
+    h('div', {class: 'sect'}, 'Location'),
+    h('label', {class: 'row', style: {justifyContent: 'flex-start', gap: '10px'}},
+      h('input', {type: 'checkbox', checked: st.showLocation !== false, style: {flex: 'none', width: 'auto'}, onchange: e => {
+        st.showLocation = e.target.checked;
+        if (st.showLocation) refreshLocation(true);
+        else { try { localStorage.removeItem(GEO_KEY); } catch {} showLocation(null); }
+      }}),
+      h('span', {}, 'Use my location — show my town under the date')),
+    h('div', {class: 'hint msg-muted'}, 'Uses your browser’s location (it asks first) and looks up the town name with BigDataCloud. Turn it off and the page stops asking, and forgets the last location it saved in this browser.'),
 
     h('div', {class: 'sect'}, 'Background'),
     prev,
