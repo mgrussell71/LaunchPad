@@ -1898,7 +1898,9 @@ function notesKey(e, ta) {
 
 function linkEl(b, l) {
   const href = safeUrl(l.url) || '#';
-  const a = h('a', {class: 'link', href, 'data-id': l.id, title: `${l.title}\n${l.url}`, target: S.settings.newTab ? '_blank' : null, rel: 'noopener', draggable: 'true'});
+  const win = l.open === 'window';
+  const a = h('a', {class: 'link', href, 'data-id': l.id, title: `${l.title}\n${l.url}${win ? '\nOpens in a new window' : ''}`, target: S.settings.newTab || win ? '_blank' : null, rel: 'noopener', draggable: 'true'});
+  if (win) a.dataset.open = 'window';
   const host = hostOf(href);
   const ic = h('span', {class: 'ic', style: {background: colorFor(host || l.title)}}, (l.title || host || '?').trim().charAt(0).toUpperCase());
   ic.dataset.host = host; if (l.iconBg) ic.dataset.iconBg = l.iconBg;
@@ -1915,7 +1917,10 @@ function linkEl(b, l) {
   }
   a.append(ic, h('span', {class: 'lb'}, l.title || host));
   a.append(h('button', {class: 'x', title: 'Remove', type: 'button', onclick: e => { e.preventDefault(); e.stopPropagation(); b.items = b.items.filter(x => x !== l); commit(); }}, '×'));
-  a.addEventListener('click', e => { if (editing) { e.preventDefault(); linkEditor(b, l); } });
+  a.addEventListener('click', e => {
+    if (editing) { e.preventDefault(); linkEditor(b, l); }
+    else if (win && e.button === 0 && !(e.ctrlKey || e.shiftKey || e.metaKey || e.altKey)) { e.preventDefault(); openInWindow(href); }
+  });
   a.addEventListener('dragstart', e => {
     e.dataTransfer.setData('application/x-hp-link', JSON.stringify({blockId: b.id, linkId: l.id}));
     e.dataTransfer.setData('text/uri-list', href); e.dataTransfer.setData('text/plain', href);
@@ -1936,6 +1941,11 @@ function moveLink({blockId, linkId}, toBlock, beforeId) {
 }
 /* honours Settings → Open links in; Ctrl forces a new tab */
 function openUrl(url, forceNew) { if (S.settings.newTab || forceNew) window.open(url, '_blank', 'noopener'); else location.href = url; }
+/* A full browser window (not a pop-up): the same as Shift+clicking a link */
+function openInWindow(url) {
+  const t = h('a', {href: url, target: '_blank', rel: 'noopener'});
+  t.dispatchEvent(new MouseEvent('click', {shiftKey: true, bubbles: false, cancelable: true, view: window}));
+}
 function openAll(b) { let blocked = 0; for (const l of b.items) { const w = window.open(safeUrl(l.url), '_blank', 'noopener'); if (w === null) blocked++; } if (blocked) toast('Your browser blocked some tabs — allow pop-ups for this page'); }
 
 /* Pull URLs (and titles when the browser supplies them) out of a drag or paste */
@@ -2101,16 +2111,19 @@ function linkEditor(b, l) {
   const ic = h('input', {type: 'url', value: l.icon || '', placeholder: 'Automatic'});
   const icbg = h('select', {}, [['auto', 'Automatic (fix icons that blend in)'], ['flip', 'Flip black ↔ white'], ['light', 'Light tile'], ['dark', 'Dark tile'], ['none', 'None']]
     .map(([v, n]) => h('option', {value: v, selected: (l.iconBg || 'auto') === v}, n)));
+  const how = h('select', {}, h('option', {value: '', selected: l.open !== 'window'}, S.settings.newTab ? 'New tab (default)' : 'Same tab (default)'),
+    h('option', {value: 'window', selected: l.open === 'window'}, 'New window'));
   const targets = linkBlocks();
-  const mv = h('select', {}, targets.map(({p, b: x}) => h('option', {value: x.id, selected: x === b}, (S.pages.length > 1 ? p.name + ' › ' : '') + (x.title || 'Links'))));
+  const mv =h('select', {}, targets.map(({p, b: x}) => h('option', {value: x.id, selected: x === b}, (S.pages.length > 1 ? p.name + ' › ' : '') + (x.title || 'Links'))));
   const fetchBtn = h('button', {type: 'button', class: 'btn', onclick: async () => { fetchBtn.disabled = true; const nu = normalizeUrl(u.value) || u.value; const r = await fetchTitle(nu); fetchBtn.disabled = false; t.value = r || guessTitle(nu); if (!r) toast(S.settings.relay ? 'Could not read that page — used a name from the URL' : 'Used a name from the URL (add a relay to fetch real titles)'); }}, 'Auto-name');
-  modal('Edit link', [fld('Name', h('div', {class: 'row'}, t, fetchBtn)), fld('URL', u), h('div', {class: 'row'}, fld('Icon URL (optional)', ic), fld('Icon background', icbg)), fld('Block', mv)], [
+  modal('Edit link', [fld('Name', h('div', {class: 'row'}, t, fetchBtn)), fld('URL', u), h('div', {class: 'row'}, fld('Icon URL (optional)', ic), fld('Icon background', icbg)), h('div', {class: 'row'}, fld('Open in', how), fld('Block', mv))], [
     h('button', {class: 'btn danger left', onclick: () => { b.items = b.items.filter(x => x !== l); closeModal(); commit(); }}, 'Delete'),
     h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
     h('button', {class: 'btn primary', onclick: () => {
       const nu = normalizeUrl(u.value); if (!nu) { toast('That URL is not valid'); return; }
       l.url = nu; l.title = t.value.trim() || guessTitle(nu); const icv = safeUrl(ic.value.trim()); if (icv) l.icon = icv; else delete l.icon;
       if (icbg.value === 'auto') delete l.iconBg; else l.iconBg = icbg.value;
+      if (how.value === 'window') l.open = 'window'; else delete l.open;
       if (mv.value !== b.id) { const to = findBlock(mv.value).block; b.items = b.items.filter(x => x !== l); to.items.push(l); }
       closeModal(); commit(); }}, 'Save')
   ]);
@@ -2480,7 +2493,7 @@ $('#btn-help').onclick = helpDialog;
 $('#savebtn').onclick = () => conflict ? saveToFile({interactive: true}) : saveToFile({interactive: true});
 $('#filter').addEventListener('input', applyFilter);
 $('#filter').addEventListener('keydown', e => {
-  if (e.key === 'Enter') { const a = $$('.link').find(x => !x.classList.contains('hidden')); if (a) openUrl(a.href, e.ctrlKey); }
+  if (e.key === 'Enter') { const a = $$('.link').find(x => !x.classList.contains('hidden')); if (a) { if (a.dataset.open === 'window' && !e.ctrlKey) openInWindow(a.href); else openUrl(a.href, e.ctrlKey); } }
   if (e.key === 'Escape') { e.target.value = ''; applyFilter(); e.target.blur(); }
 });
 $('#overlay').addEventListener('mousedown', e => { if (e.target.id === 'overlay') closeModal(); });
