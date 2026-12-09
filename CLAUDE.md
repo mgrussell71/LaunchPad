@@ -24,14 +24,13 @@ clean starter settings block. Architecture: `docs/ARCHITECTURE.md`.
 
 ## Where development happens
 **Here.** `LaunchPad.html` in this repo is the only place code is changed. Personal pages — including
-the owner's own page in OneDrive — are never edited directly; they pull new code with the in-page
-updater, or with `tools/Update-MyPage.ps1` when the owner asks for a local test. Never hand-edit a
-personal page.
+the owner's own page in OneDrive — are never edited directly; they pull new code only with the
+in-page updater. Never hand-edit a personal page.
 
 Release steps:
 1. Edit code in `LaunchPad.html` (settings block = starter layout for new users; leave it unless asked).
-2. Optional local test: `.\tools\Update-MyPage.ps1 -Target "<personal page>" -WhatIf`, then without `-WhatIf`.
-3. Suggest a short, user-friendly commit message; the owner commits and pushes with GitHub Desktop.
+2. Test in headless Chrome (see Testing).
+3. Commit with a short, user-friendly message (it becomes "What's new"); the owner decides when to push.
 
 ## Testing
 Open `LaunchPad.html` in Edge/Chrome, check the console, press **E** for edit mode. Network blocks

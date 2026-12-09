@@ -124,6 +124,9 @@ body.editing .bh{cursor:grab;touch-action:none;user-select:none}
 .bh .iconbtn svg{width:15px;height:15px}
 .grip{cursor:grab;color:var(--faint);display:none}
 body.editing .grip{display:inline-grid}
+.block{text-shadow:var(--glass-shadow,none)}
+.block input,.block textarea,.block select,.block button,.block .dt{text-shadow:none}
+.marks{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:2px}
 .bb{padding:4px 14px 14px;min-width:0;flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
 .bb>*{flex:none}
 .bb>.notes,.bb>.fillwrap,.bb>.frame{flex:1}
@@ -209,7 +212,7 @@ body.editing .link{cursor:grab}
 .ev{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 6px;border-radius:9px;cursor:pointer}
 .ev:hover{background:var(--hover)}
 .ev .dt{text-align:center;border-radius:8px;background:var(--input);border:1px solid var(--border);padding:3px 0 4px;line-height:1.05}
-.ev .dt .mo{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent-text,var(--accent))}
+.ev .dt .mo{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent-badge,var(--accent-text,var(--accent)))}
 .ev .dt .dd{font:600 18px/1.1 var(--font-display)}
 .ev .dt .wd{font-size:9.5px;color:var(--muted)}
 .ev .tt b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -221,7 +224,7 @@ body.editing .link{cursor:grab}
 .ev.today .dt{background:var(--accent-solid,var(--accent));border-color:var(--accent-solid,var(--accent));color:var(--on-accent,#fff)}
 .ev.today .dt .mo,.ev.today .dt .wd{color:var(--on-accent,#fff)}
 .ev.overdue .dt{border-color:var(--danger)}
-.ev.overdue .dt .mo,.ev.overdue small{color:var(--danger)}
+.ev.overdue .dt .mo,.ev.overdue small{color:var(--danger-text,var(--danger))}
 .evline{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid var(--border)}
 .evedit{border:1px solid var(--accent);border-radius:10px;padding:12px;margin:4px 0 10px;display:flex;flex-direction:column;gap:10px;background:var(--input)}
 .evedit .acts{display:flex;gap:8px;justify-content:flex-end}
@@ -559,7 +562,7 @@ const LS = {
   device: 'hp-device',
   cache: 'hp-cache:'
 };
-const DEFAULT_SETTINGS = {title:'Home',theme:'auto',accent:'#3b82f6',bgImage:'',bgDim:.35,bgBlur:0,columns:4,favicons:true,relay:'',newTab:false,autosave:true,greeting:true,updates:'notify',showLocation:true};
+const DEFAULT_SETTINGS = {title:'Home',theme:'auto',accent:'#3b82f6',bgImage:'',bgDim:.35,bgBlur:0,columns:4,favicons:true,relay:'',newTab:false,autosave:true,greeting:true,updates:'notify',showLocation:true,glass:0};
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -1070,13 +1073,25 @@ function applyContrast(mode) {
   let worst;
   if (st.bgImage) { const s = analyzeBg(st.bgImage); worst = s ? (dark ? s.hi : s.lo) : (s === null ? toward : null); }
   else worst = mixRgb(accent, bg, .25);
-  if (!worst) { root.style.removeProperty('--card'); root.style.removeProperty('--bar'); return; }   // picture still loading; called again when ready
+  // small coloured text on the tinted tiles inside a block (event date badges): accent and "overdue" red
+  const tiles = behind => {
+    const tile = mixRgb(toward, behind, dark ? .06 : .035);   // the --input tint
+    const readable = c => { let r = c; for (let t = 1; t > 0 && contrastRatio(r, tile) < 4.6; t -= .04) r = mixRgb(c, toward, t); return rgbHex(r); };
+    root.style.setProperty('--accent-badge', readable(accent)); root.style.setProperty('--danger-text', readable(v('--danger')));
+  };
+  if (!worst) { root.style.removeProperty('--card'); root.style.removeProperty('--bar'); tiles(solid); return; }   // picture still loading; called again when ready
   if (st.bgImage) worst = mixRgb(bg, worst, Math.min(1, Math.max(0, +(st.bgDim ?? .35))));   // the "dim" overlay
   const need = (alpha, base) => { const behind = mixRgb(solid, worst, alpha); return [fg, muted, faint, at].every(c => contrastRatio(c, behind) >= 4.6) ? alpha : null; };
   const pick = base => { for (let a = base; a < 1; a += .01) if (need(a)) return a; return 1; };
-  const a = pick(dark ? .74 : .8), b = pick(.62);
+  const a0 = pick(dark ? .74 : .8), b = pick(.62);
+  // "Blocks" slider: 0 = readable (opacity above), 0.5 = balanced, 1 = see-through (about 60% opaque),
+  // with a soft shadow under the text so it still stands out from the picture
+  const g = Math.min(1, Math.max(0, +st.glass || 0)), a = a0 - g * (a0 - Math.min(.6, a0 - .1));
   root.style.setProperty('--card', `rgba(${solid.join(',')},${a.toFixed(2)})`);
   root.style.setProperty('--bar', `rgba(${solid.join(',')},${b.toFixed(2)})`);
+  if (g) root.style.setProperty('--glass-shadow', dark ? `0 1px 2px rgba(0,0,0,${(.4 + .3 * g).toFixed(2)})` : `0 0 3px rgba(255,255,255,${(.6 + .3 * g).toFixed(2)})`);
+  else root.style.removeProperty('--glass-shadow');
+  tiles(mixRgb(solid, worst, a));
 }
 function applyTheme() {
   const st = S.settings;
@@ -2115,7 +2130,7 @@ function settingsDialog() {
         return [['greeting', 'Greeting + date and time'], ['title', 'Page title + date and time'], ['clock', 'Date and time only (large)']].map(([v, l]) => h('option', {value: v, selected: cur === v}, l)); })()))),
     h('div', {class: 'row'},
       fld('Open links in', h('select', {onchange: e => st.newTab = e.target.value === '1'}, h('option', {value: '0', selected: !st.newTab}, 'Same tab'), h('option', {value: '1', selected: st.newTab}, 'New tab'))),
-      fld('Site icons', h('select', {onchange: e => st.favicons = e.target.value === '1'}, h('option', {value: '1', selected: st.favicons}, 'Show (via Google icon service)'), h('option', {value: '0', selected: !st.favicons}, 'Letters only (fully offline)')))),
+      fld('Site icons', h('select', {onchange: e => st.favicons = e.target.value === '1'}, h('option', {value: '1', selected: st.favicons}, 'Show (from icon.horse, Google as backup)'), h('option', {value: '0', selected: !st.favicons}, 'Letters only (fully offline)')))),
 
     h('div', {class: 'sect'}, 'Location'),
     h('label', {class: 'row', style: {justifyContent: 'flex-start', gap: '10px'}},
@@ -2125,7 +2140,7 @@ function settingsDialog() {
         else { try { localStorage.removeItem(GEO_KEY); } catch {} showLocation(null); }
       }}),
       h('span', {}, 'Use my location — show my town under the date')),
-    h('div', {class: 'hint msg-muted'}, 'Uses your browser’s location (it asks first) and looks up the town name with BigDataCloud. Turn it off and the page stops asking, and forgets the last location it saved in this browser.'),
+    h('div', {class: 'hint msg-muted'}, 'Uses your browser’s location (it asks first) and looks up the town name with BigDataCloud (OpenStreetMap as backup). Turn it off and the page stops asking, and forgets the last location it saved in this browser.'),
 
     h('div', {class: 'sect'}, 'Background'),
     prev,
@@ -2134,6 +2149,12 @@ function settingsDialog() {
     h('div', {class: 'row'},
       fld('Dim', h('input', {type: 'range', min: 0, max: .9, step: .05, value: st.bgDim, oninput: e => { st.bgDim = +e.target.value; live(); }})),
       fld('Blur', h('input', {type: 'range', min: 0, max: 30, step: 1, value: st.bgBlur, oninput: e => { st.bgBlur = +e.target.value; live(); }}))),
+    fld('Blocks', h('div', {},
+      h('input', {type: 'range', min: 0, max: 1, step: .05, value: st.glass || 0, list: 'glass-marks', style: {width: '100%', margin: 0}, 'aria-label': 'Blocks: readable to see-through',
+        oninput: e => { let v = +e.target.value; if (Math.abs(v - .5) < .06) v = .5; st.glass = v; live(); }}),
+      h('datalist', {id: 'glass-marks'}, [0, .5, 1].map(v => h('option', {value: v}))),
+      h('div', {class: 'marks'}, h('span', {}, 'Readable'), h('span', {}, 'Balanced'), h('span', {}, 'See-through'))),
+      'How much of the background shows through the blocks. Readable keeps all text easy to read on any picture.'),
 
     h('div', {class: 'sect'}, 'Network'),
     fld('Relay for page titles and feeds (optional)', h('div', {class: 'row'}, relay, h('button', {type: 'button', class: 'btn', onclick: async () => {

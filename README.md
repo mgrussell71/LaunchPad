@@ -53,7 +53,7 @@ Types: `birthday`, `anniversary`, `holiday`, `reminder` (happens once), `other`.
 LaunchPad checks this repository once a day. Whenever `LaunchPad.html` has changed on GitHub you'll
 see a bar at the top: **See what's new → Update now**. Only the program is replaced — your links,
 notes, events, pages and settings stay exactly as they are, and a backup copy of your file is
-downloaded first (look in Downloads for `…-backup-YYYY-MM-DD.html`). Check anytime with
+downloaded first (look in Downloads for `LaunchPad-backup-YYYY-MM-DD.html`). Check anytime with
 ⚙ → *Updates* → **Check now**, or turn the checks off there.
 
 Firefox/Safari: the updated page is downloaded with your settings inside — replace your file with it.
@@ -65,9 +65,16 @@ version to keep if both changed. Each browser only needs to be linked to the fil
 
 ## Privacy
 Everything you enter stays in your file. To show live content, the page contacts these services
-directly from your browser: site icons (icon.horse, Google favicons), weather (Open-Meteo),
-quotes (DummyJSON), "On this day" (Wikimedia), Spotify (only if you add a Spotify block).
-Turn site icons off in ⚙ → *Site icons* for a fully offline page.
+directly from your browser: site icons (icon.horse, with Google favicons as a backup), weather
+(Open-Meteo), quotes (DummyJSON), "On this day" (Wikimedia), Spotify (only if you add a Spotify
+block), and GitHub (checking for updates). Turn site icons off in ⚙ → *Site icons* for a fully
+offline page, and update checks off in ⚙ → *Updates*.
+
+**Your location:** the town shown under the date comes from your browser's location. The browser
+asks your permission first. The coordinates are sent to BigDataCloud (OpenStreetMap as a backup) to
+look up the town name. The result is kept in this browser only, never in your file, and is
+refreshed at most every 30 minutes. To stop it, untick ⚙ → *Location* → **Use my location**; the page then stops
+asking and forgets the saved location.
 
 **Sharing:** your personal copy contains your links, notes and events. Share *this template*,
 not your own file.
@@ -85,12 +92,6 @@ maintainer's own) are never edited by hand — they pull new code through the bu
    `LaunchPad.html` is offered to every page, and the commit messages are shown as "What's new".
    (Pushes that only change docs are not offered.)
 3. On your own page: ⚙ → *Updates* → **Check now** → **Update now**.
-
-Optional — try a change on your page *before* pushing:
-```powershell
-.\tools\Update-MyPage.ps1 -Target "<path to your page>.html" -WhatIf   # preview
-.\tools\Update-MyPage.ps1 -Target "<path to your page>.html"
-```
 
 **Never break people's settings.** If a release changes how settings are stored, raise `SCHEMA`
 and add a conversion step to `MIGRATIONS` in the page (see `docs/ARCHITECTURE.md`).
