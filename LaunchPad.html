@@ -2179,6 +2179,7 @@ function settingsDialog() {
     h('div', {class: 'hint msg-muted'}, 'Updates replace only the program; your links, notes, events and settings are kept.'),
     h('div', {class: 'sect'}, 'Import / export'),
     h('div', {class: 'row', style: {flexWrap: 'wrap', justifyContent: 'flex-start'}},
+      h('button', {type: 'button', class: 'btn', onclick: () => { closeModal(); importExportedBookmarks(); }}, 'Import exported bookmarks (.html)…'),
       h('button', {type: 'button', class: 'btn', onclick: () => { closeModal(); importBookmarks(); }}, 'Import bookmarks from Chrome or Edge…'),
       h('button', {type: 'button', class: 'btn', onclick: exportJson}, 'Export settings (.json)'),
       h('button', {type: 'button', class: 'btn', onclick: importJson}, 'Import settings…'),
@@ -2200,10 +2201,14 @@ function shrinkImage(file, max = 2560, q = .82) {
   });
 }
 function pickFile(accept) { return new Promise(res => { const i = h('input', {type: 'file', accept, onchange: () => res(i.files[0] || null)}); i.click(); }); }
-/* Bookmarks import: Chrome/Edge keep bookmarks in a JSON file called "Bookmarks" in the browser profile,
-   which the file picker can open directly (no export needed). Exported bookmarks .html files still work. */
-const BOOKMARK_FILES = [['Chrome', '%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\Bookmarks'],
+/* Bookmarks import. An exported bookmarks .html file always works. Chrome/Edge also keep bookmarks as JSON
+   in the browser profile: "Bookmarks" (on this computer) and, in Chrome when signed in without sync,
+   "AccountBookmarks" (saved to the Google account). Newer Chrome versions are moving to encrypted copies
+   ("EncryptedBookmarks2") and may drop the readable files, so the direct read is a convenience, not a promise. */
+const BOOKMARK_FILES = [['Chrome — bookmarks on this computer', '%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\Bookmarks'],
+                        ['Chrome — bookmarks saved to your Google account', '%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\AccountBookmarks'],
                         ['Edge', '%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\Bookmarks']];
+async function importExportedBookmarks() { const f = await pickFile('.html,.htm'); if (f) readBookmarksFile(f); }
 function importBookmarks() {
   const row = ([name, path]) => {
     const inp = h('input', {type: 'text', value: path, readonly: true, 'aria-label': `${name} bookmarks file location`, onfocus: e => e.target.select()});
@@ -2219,8 +2224,10 @@ function importBookmarks() {
       h('li', {}, 'Click ', h('b', {}, 'Copy'), ' next to your browser.'),
       h('li', {}, 'Click ', h('b', {}, 'Choose file…'), ', paste into the ', h('b', {}, 'File name'), ' box and press Enter.')),
     BOOKMARK_FILES.map(row),
-    h('div', {class: 'hint msg-muted', style: {marginTop: '10px'}}, 'Each folder becomes a block on a new page called “Imported”. Use more than one browser profile? Replace “Default” with your profile’s folder (shown as “Profile path” on chrome://version or edge://version). From Firefox or another browser, export your bookmarks to an .html file and choose that instead.')),
+    h('div', {class: 'hint msg-muted', style: {marginTop: '10px'}}, 'Each folder becomes a block on a new page called “Imported”. If you use more than one browser profile, replace “Default” with your profile’s folder (shown as “Profile path” on chrome://version or edge://version).'),
+    h('div', {class: 'hint msg-muted', style: {marginTop: '10px'}}, h('b', {}, 'File not found? '), 'Newer versions of Chrome are starting to lock these files away (encrypted), so they may not be there. Export your bookmarks instead: press Ctrl+Shift+O, open the ⋮ menu and choose ', h('b', {}, 'Export bookmarks'), ' (Edge: ⋯ → ', h('b', {}, 'Export favorites'), '), then use ', h('b', {}, 'Choose exported file…'), '. That always works, in any browser.')),
   [h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
+   h('button', {class: 'btn', onclick: importExportedBookmarks}, 'Choose exported file…'),
    h('button', {class: 'btn primary', onclick: async () => { const f = await pickFile(null); if (f) readBookmarksFile(f); }}, 'Choose file…')]);
 }
 async function readBookmarksFile(f) {
@@ -2252,7 +2259,7 @@ async function readBookmarksFile(f) {
     };
     const top = d.querySelector('dl'); if (top) walk(top, []);
   }
-  if (!blocks.length) { toast('No bookmarks found in that file'); return; }
+  if (!blocks.length) { toast('No bookmarks found in that file — try an exported bookmarks file instead'); return; }
   const np = {id: uid(), name: 'Imported', blocks}; layoutMissing(np, 12); S.pages.push(np); pageIdx = S.pages.length - 1;
   closeModal(); commit(); toast(`Imported ${blocks.reduce((n, b) => n + b.items.length, 0)} bookmarks into ${blocks.length} blocks`);
 }
