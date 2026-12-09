@@ -29,6 +29,7 @@ keeping it in OneDrive, Dropbox or Google Drive syncs your page to every compute
 | Add a link | Paste a web address anywhere, press **A**, or drag a link/tab onto a block |
 | Find a link | Press **/** and type; **Enter** opens the first match |
 | Search | Press **S**; **Tab** in an empty box switches engines |
+| Bring in your bookmarks | ⚙ → **Import bookmarks from Chrome or Edge…** reads them straight from the browser, no export needed |
 | Rearrange | **E** → drag a block by its header, resize from the bottom-right corner |
 | More pages | **E** → **+ Page**; switch with **Alt+1…9** |
 | Help | **?** |
