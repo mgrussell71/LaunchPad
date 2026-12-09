@@ -176,6 +176,12 @@ body.editing .link{cursor:grab}
 .notes-view.mono{font-family:var(--mono);font-size:13px}
 .notes-view a{color:var(--accent-text,var(--accent));text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .notes-view .ph{color:var(--faint)}
+.notes-view .ln{min-height:1.55em}
+.notes-view .hid{display:none}
+.notes-view .li{position:relative}
+.notes-view .li::before{content:'•';position:absolute;margin-left:-1.05em;color:var(--muted)}
+.notes-view .li[data-lvl="1"]::before{content:'◦'}
+.notes-view .li[data-lvl="2"]::before{content:'▪';font-size:.8em;line-height:1.9}
 
 /* search */
 .search{display:flex;gap:8px;align-items:center}
@@ -1240,25 +1246,24 @@ const TYPES = {
     }
   },
   notes: {
-    label: 'Notes / scratchpad', desc: 'Jot things down; saves into the file as you type. Links become clickable.',
+    label: 'Notes / scratchpad', desc: 'Jot things down; saves into the file as you type. Links become clickable; start a line with - for a bullet, Tab to nest it.',
     make: () => ({title: 'Notes', text: '', mono: false}),
     render(b) {
       /* Shown as text with clickable links; click anywhere else to edit. */
       const save = debounce(() => markDirty(), 600);
       const wrap = h('div', {class: 'notesbox'});
-      const view = h('div', {class: 'notes-view' + (b.mono ? ' mono' : ''), title: 'Click to edit · links open in a new tab'});
+      const view = h('div', {class: 'notes-view' + (b.mono ? ' mono' : ''), title: 'Click to edit · links open in a new tab · start a line with - for a bullet, Tab to nest'});
       const ta = h('textarea', {class: 'notes' + (b.mono ? ' mono' : ''), value: b.text || '', placeholder: 'Type here…', spellcheck: 'true', style: {display: 'none'},
         oninput: e => { b.text = e.target.value; save(); },
-        onkeydown: e => { if (e.key === 'Escape') ta.blur(); },
+        onkeydown: e => { if (e.key === 'Escape') ta.blur(); else notesKey(e, ta); },
         onblur: () => { if (ta.dataset.dirty === '1') { ta.dataset.dirty = ''; markDirty(); } showView(); }});
       ta.addEventListener('input', () => { ta.dataset.dirty = '1'; });
-      const showView = () => { linkifyInto(view, b.text || ''); ta.style.display = 'none'; view.style.display = ''; };
+      const showView = () => { notesInto(view, b.text || ''); ta.style.display = 'none'; view.style.display = ''; };
       const offsetAt = (x, y) => {
         const r = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
-        if (!r || !view.contains(r.startContainer) || r.startContainer.parentElement?.classList.contains('ph')) return null;
-        let n = 0; const w = document.createTreeWalker(view, NodeFilter.SHOW_TEXT); let t;
-        while ((t = w.nextNode())) { if (t === r.startContainer) return n + r.startOffset; n += t.length; }
-        return null;
+        if (!r || !view.contains(r.startContainer) || view.querySelector('.ph')) return null;
+        const pre = document.createRange(); pre.setStart(view, 0); pre.setEnd(r.startContainer, r.startOffset);
+        return pre.toString().length;   // counts hidden bullet markers and line breaks too, so it matches the text
       };
       view.addEventListener('click', e => {
         if (e.target.closest('a') || String(window.getSelection())) return;
@@ -1836,9 +1841,7 @@ function refreshIcons() { ICONS = {}; saveIconsLocal(); S.iconCache = {}; markDi
 
 /* Turn plain text into text nodes + safe <a> links (http/https/www./file:///mailto:) */
 const LINK_RE = /\b((?:https?:\/\/|file:\/\/\/|mailto:|www\.)[^\s<>"']+[^\s<>"'.,;:!?)\]}])/gi;
-function linkifyInto(el, text) {
-  el.innerHTML = '';
-  if (!text) { el.append(h('span', {class: 'ph'}, 'Type here…')); return; }
+function appendLinked(el, text) {
   let last = 0;
   for (const m of text.matchAll(LINK_RE)) {
     const href = normalizeUrl(m[1].startsWith('www.') ? 'https://' + m[1] : m[1]);
@@ -1848,6 +1851,49 @@ function linkifyInto(el, text) {
     last = m.index + m[1].length;
   }
   if (last < text.length) el.append(document.createTextNode(text.slice(last)));
+}
+/* Notes: one row per line. A line starting with "-", "*" or "•" (after optional indent) is a bullet;
+   every 2 spaces (or a tab) of indent nests it one level. The bullet marker and line breaks stay in the
+   page as hidden text, so a click still maps to the same spot in the text (see offsetAt in TYPES.notes). */
+const BULLET_RE = /^([ \t]*)([-*•])[ \t]+/;
+const indentLevel = ws => Math.min(6, Math.floor(ws.replace(/\t/g, '  ').length / 2));
+function notesInto(el, text) {
+  el.innerHTML = '';
+  if (!text) { el.append(h('span', {class: 'ph'}, 'Type here…')); return; }
+  const lines = text.split('\n');
+  lines.forEach((line, i) => {
+    const m = BULLET_RE.exec(line), row = h('div', {class: 'ln'});
+    if (m) { row.classList.add('li'); row.dataset.lvl = indentLevel(m[1]) % 3; row.style.paddingLeft = (indentLevel(m[1]) * 1.25 + 1.15) + 'em';
+      row.append(h('span', {class: 'hid'}, m[0])); appendLinked(row, line.slice(m[0].length)); }
+    else appendLinked(row, line);
+    if (i < lines.length - 1) row.append(h('span', {class: 'hid'}, '\n'));
+    el.append(row);
+  });
+}
+/* Edit box helpers for bullets: Enter continues a bullet (or ends the list on an empty one),
+   Tab / Shift+Tab nest or un-nest the bullet lines in the selection. Uses insertText so Ctrl+Z works. */
+function notesKey(e, ta) {
+  if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+  const v = ta.value, s = ta.selectionStart, en = ta.selectionEnd;
+  const ls = v.lastIndexOf('\n', s - 1) + 1, le0 = v.indexOf('\n', s), le = le0 < 0 ? v.length : le0;
+  const m = BULLET_RE.exec(v.slice(ls, le));
+  if (e.key === 'Enter' && !e.shiftKey && m && s === en && s >= ls + m[0].length) {
+    e.preventDefault();
+    if (v.slice(ls + m[0].length, le).trim() === '' ) { ta.setSelectionRange(ls, le); document.execCommand('insertText', false, ''); }   // empty bullet: end the list
+    else document.execCommand('insertText', false, '\n' + m[1] + m[2] + ' ');
+  } else if (e.key === 'Tab' && m) {
+    e.preventDefault();
+    const be0 = v.indexOf('\n', Math.max(s, en - 1)), be = be0 < 0 ? v.length : be0;
+    let ds = 0, de = 0;
+    const out = v.slice(ls, be).split('\n').map((l, i) => {
+      if (!BULLET_RE.test(l)) return l;
+      const d = e.shiftKey ? -(/^( {1,2}|\t)/.exec(l)?.[0].length || 0) : 2;
+      if (i === 0) ds = d; de += d;
+      return d > 0 ? '  ' + l : l.slice(-d);
+    }).join('\n');
+    ta.setSelectionRange(ls, be); document.execCommand('insertText', false, out);
+    ta.setSelectionRange(Math.max(ls, s + ds), Math.max(ls, en + de));
+  }
 }
 
 function linkEl(b, l) {

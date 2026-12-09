@@ -36,7 +36,7 @@ keeping it in OneDrive, Dropbox or Google Drive syncs your page to every compute
 
 ## Blocks
 Links (list or icon grid) · Search (any engines, `%s` = your query) · Notes (links become
-clickable) · Upcoming events (birthdays, anniversaries, reminders; bulk import) · Quote of the
+clickable; start a line with `-` for a bullet, **Tab** to nest it) · Upcoming events (birthdays, anniversaries, reminders; bulk import) · Quote of the
 day · On this day (Wikipedia) · Weather (Open-Meteo) · World clocks · RSS feed · Spotify player
 (remembers your playlists) · Web widget (embed a page) · HTML widget (paste embed code, sandboxed).
 
