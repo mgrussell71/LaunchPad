@@ -2225,7 +2225,9 @@ function importBookmarks() {
       h('li', {}, 'Click ', h('b', {}, 'Choose file…'), ', paste into the ', h('b', {}, 'File name'), ' box and press Enter.')),
     BOOKMARK_FILES.map(row),
     h('div', {class: 'hint msg-muted', style: {marginTop: '10px'}}, 'Each folder becomes a block on a new page called “Imported”. If you use more than one browser profile, replace “Default” with your profile’s folder (shown as “Profile path” on chrome://version or edge://version).'),
-    h('div', {class: 'hint msg-muted', style: {marginTop: '10px'}}, h('b', {}, 'File not found? '), 'Newer versions of Chrome are starting to lock these files away (encrypted), so they may not be there. Export your bookmarks instead: press Ctrl+Shift+O, open the ⋮ menu and choose ', h('b', {}, 'Export bookmarks'), ' (Edge: ⋯ → ', h('b', {}, 'Export favorites'), '), then use ', h('b', {}, 'Choose exported file…'), '. That always works, in any browser.')),
+    h('div', {class: 'hint msg-muted', style: {marginTop: '10px'}}, h('b', {}, 'File not found? '), 'Newer versions of Chrome are starting to lock these files away (encrypted), so they may not be there. Export your bookmarks instead: press Ctrl+Shift+O, open the ⋮ menu and choose ', h('b', {}, 'Export bookmarks'), ' (Edge: ⋯ → ', h('b', {}, 'Export favorites'), '), then use ', h('b', {}, 'Choose exported file…'), '. That always works, in any browser.'),
+    h('div', {class: 'hint msg-muted', style: {marginTop: '10px'}}, 'Browsers don’t let a page open their bookmark manager, so press ', h('b', {}, 'Ctrl+Shift+O'), ', or copy its address into the address bar:'),
+    [['Chrome bookmark manager', 'chrome://bookmarks'], ['Edge favorites', 'edge://favorites']].map(row)),
   [h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
    h('button', {class: 'btn', onclick: importExportedBookmarks}, 'Choose exported file…'),
    h('button', {class: 'btn primary', onclick: async () => { const f = await pickFile(null); if (f) readBookmarksFile(f); }}, 'Choose file…')]);
