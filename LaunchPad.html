@@ -183,6 +183,51 @@ body.editing .link{cursor:grab}
 .notes-view .li[data-lvl="1"]::before{content:'◦'}
 .notes-view .li[data-lvl="2"]::before{content:'▪';font-size:.8em;line-height:1.9}
 
+/* to-do */
+.bb>.todo{flex:1}
+.todo{display:flex;flex-direction:column;min-height:0;gap:6px}
+.tdlist{flex:1;min-height:0;overflow:auto}
+.td{display:flex;align-items:flex-start;gap:9px;padding:4px 4px;border-radius:7px}
+.td:hover{background:var(--hover)}
+.td .box{flex:none;width:18px;height:18px;margin-top:1px;padding:0;border-radius:5px;border:1.5px solid var(--muted);background:transparent;color:transparent;cursor:pointer;font-size:12px;line-height:1}
+.td .box:hover{border-color:var(--accent-text,var(--accent))}
+.td.done .box{background:var(--accent-solid,var(--accent));border-color:var(--accent-solid,var(--accent));color:var(--on-accent,#fff)}
+.td .tx{flex:1;min-width:0;overflow-wrap:anywhere;cursor:text}
+.td.done .tx{text-decoration:line-through;color:var(--muted)}
+.td .rm{flex:none;width:20px;height:20px;padding:0;border:0;background:transparent;color:var(--muted);cursor:pointer;opacity:0;font-size:14px;line-height:1}
+.td:hover .rm,.td .rm:focus-visible{opacity:1}
+.td .rm:hover{color:var(--danger-text,var(--danger))}
+.td.before{box-shadow:inset 0 2px 0 var(--accent)}
+.td input[type=text]{padding:1px 6px}
+.todo>input{flex:none}
+
+/* countdown */
+.bb>.cdn{flex:1}
+.cdn{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px}
+.cdn .n{font:300 56px/1 var(--font-display);font-variant-numeric:tabular-nums;color:var(--accent-text,var(--accent))}
+.cdn .n.word{font-size:38px;line-height:1.2}
+.cdn .u{color:var(--muted)}
+.cdn .w{font-weight:600;font-size:15px;margin-top:4px;overflow-wrap:anywhere}
+
+/* block and link colours */
+.block.tinted{background:var(--tcard,var(--card));border-top:3px solid var(--tc)}
+.block.tinted .bh h2{color:var(--ttext,var(--muted))}
+.link.tinted{background:var(--lbg)}
+.link.tinted:hover{box-shadow:inset 0 0 0 1px var(--lc)}
+.links.list .link.tinted{margin-bottom:2px}
+.cpick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cpick input[type=color]{width:34px;height:28px;padding:0;border:0;background:transparent;flex:none}
+.cpick .chip.on{font-weight:600}
+.lcolors{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto;margin-top:8px}
+.lcolors>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lcolors .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lcolors .cpick{flex:none;flex-wrap:nowrap;gap:4px}
+.lcolors .sw{width:18px;height:18px}
+.lcolors .cpick input[type=color]{width:24px;height:20px}
+details>summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)}
+.check{display:flex;align-items:center;gap:10px}
+.check input{flex:none;width:auto}
+
 /* search */
 .search{display:flex;gap:8px;align-items:center}
 .search select{flex:none;max-width:140px}
@@ -568,7 +613,10 @@ const LS = {
   device: 'hp-device',
   cache: 'hp-cache:'
 };
-const DEFAULT_SETTINGS = {title:'Home',theme:'auto',accent:'#3b82f6',bgImage:'',bgDim:.35,bgBlur:0,columns:4,favicons:true,relay:'',newTab:false,autosave:true,greeting:true,updates:'notify',showLocation:true,glass:0};
+const DEFAULT_SETTINGS = {title:'Home',theme:'auto',accent:'#3b82f6',bgImage:'',bgDim:.35,bgBlur:0,columns:4,favicons:true,relay:'',newTab:false,autosave:true,greeting:true,updates:'notify',showLocation:true,glass:0,
+  bgImageLight:null,          // null = same picture in light and dark; '' = none in light; otherwise the light theme's picture
+  refresh:0,                  // minutes between weather/feed refreshes while the page stays open; 0 = off
+  clock:'auto',clockSeconds:false,dateStyle:'auto',focusSearch:false};
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -599,6 +647,7 @@ const ICON = (() => {
     help:'<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
     grip:'<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
     trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+    check:'<path d="M20 6 9 17l-5-5"/>',
     chev:'<path d="m6 9 6 6 6-6"/>',
     chevr:'<path d="m9 6 6 6-6 6"/>',
     refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
@@ -629,6 +678,21 @@ function normalizeUrl(s) {
   return safeUrl(s);
 }
 function safeUrl(s) { try { const u = new URL(s); return OK_PROTO.includes(u.protocol) ? u.href : null; } catch { return null; } }
+/* Did someone type an address (github.com, localhost:8080, 10.0.0.5/admin) rather than a search?
+   "node.js" or "3.14" must stay a search, so a bare name needs a well-known ending. */
+const ENDINGS = new Set('com net org edu gov mil int info biz dev app cloud online site store shop tech xyz page blog email news live pro name mobi jobs travel world zone link club digital agency solutions systems studio design media network academy wiki games chat support tools software local lan home internal test'.split(' '));
+const NOT_COUNTRY = new Set('js ts md py rs sh pl cs vb db fs go mk ps cc hs kt ml rb so'.split(' '));
+function typedAddress(q) {
+  if (/\s/.test(q)) return null;
+  if (/^(https?|file|ftp):\/\//i.test(q)) return safeUrl(q);
+  const m = /^((?:[a-z0-9_](?:[a-z0-9_-]*[a-z0-9])?\.)*[a-z0-9_](?:[a-z0-9_-]*[a-z0-9])?)(:\d{1,5})?([\/?#].*)?$/i.exec(q); if (!m) return null;
+  const host = m[1].toLowerCase(), parts = host.split('.'), end = parts[parts.length - 1];
+  const ip = parts.length === 4 && parts.every(p => /^\d{1,3}$/.test(p) && +p < 256);
+  if (host === 'localhost' || ip || (parts.length > 1 && /^(local|lan|home|internal|test)$/.test(end))) return safeUrl('http://' + q);
+  if (parts.length < 2) return null;
+  const known = ENDINGS.has(end) || (/^[a-z]{2}$/.test(end) && !(NOT_COUNTRY.has(end) && parts.length === 2 && !m[3]));
+  return known || (parts[0] === 'www' && /^[a-z]{2,}$/.test(end)) ? safeUrl('https://' + q) : null;
+}
 const KNOWN = {github:'GitHub',youtube:'YouTube',linkedin:'LinkedIn',onedrive:'OneDrive',sharepoint:'SharePoint',office:'Office',microsoft:'Microsoft',azure:'Azure',google:'Google',reddit:'Reddit',amazon:'Amazon',chatgpt:'ChatGPT',openai:'OpenAI',claude:'Claude',anthropic:'Anthropic',dell:'Dell',terraform:'Terraform',hashicorp:'HashiCorp',powershellgallery:'PowerShell Gallery',stackoverflow:'Stack Overflow',outlook:'Outlook',teams:'Teams',aws:'AWS',gmail:'Gmail',facebook:'Facebook',wikipedia:'Wikipedia',netflix:'Netflix',spotify:'Spotify',dropbox:'Dropbox',slack:'Slack',zoom:'Zoom',salesforce:'Salesforce',servicenow:'ServiceNow',atlassian:'Atlassian',jira:'Jira',notion:'Notion',figma:'Figma',ebay:'eBay',paypal:'PayPal',homedepot:'Home Depot',lowes:"Lowe's",hnrss:'HN RSS',ycombinator:'Y Combinator',vmware:'VMware',broadcom:'Broadcom',ui:'UniFi',unifi:'UniFi',docs:'Docs',learn:'Learn',portal:'Portal',mail:'Mail',calendar:'Calendar',drive:'Drive',news:'News',status:'Status',admin:'Admin',entra:'Entra',intune:'Intune'};
 const cap = (s) => KNOWN[s.toLowerCase()] || (s.length <= 3 ? s.toUpperCase() : null) || s.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 function guessTitle(href) {
@@ -704,6 +768,8 @@ function estimateH(b, w) {
     case 'quote': px = 170; break;
     case 'history': px = 70 + (b.count || 6) * 50; break;
     case 'events': px = 52 + Math.min(Math.max((b.events || []).length, 2), 8) * 50; break;
+    case 'todo': px = 104 + Math.min(Math.max((b.items || []).length, 5), 10) * 30; break;
+    case 'countdown': px = 190 + (b.title ? 36 : 0); break;
     case 'clocks': px = 52 + ((b.zones || []).length || 2) * 48; break;
     case 'embed': px = (b.height || 320) + 64; break;
     case 'html': px = (b.height || 240) + 58; break;
@@ -1008,7 +1074,7 @@ function modal(title, body, footer = [], opts = {}) {
     h('div', {class: 'mb'}, body),
     footer.length ? h('div', {class: 'mf'}, footer) : null);
   ov.append(m); ov.classList.add('show'); modalOnClose = opts.onClose || null;
-  setTimeout(() => (m.querySelector('[autofocus]') || m.querySelector('.mb input,.mb textarea,.mb select'))?.focus(), 30);
+  setTimeout(() => !m.contains(document.activeElement) && (m.querySelector('[autofocus]') || m.querySelector('.mb input,.mb textarea,.mb select'))?.focus(), 30);
   return m;
 }
 function closeModal() { $('#overlay').classList.remove('show'); $('#overlay').innerHTML = ''; const f = modalOnClose; modalOnClose = null; f && f(); }
@@ -1063,6 +1129,31 @@ function analyzeBg(src) {
   im.onerror = () => { bgStats.val = null; if (bgStats.src === src) applyTheme(); };
   im.src = src; return undefined;
 }
+/* the background picture for a theme (light can have its own) */
+const bgFor = mode => { const st = S.settings; return (mode === 'light' && st.bgImageLight != null ? st.bgImageLight : st.bgImage) || ''; };
+const HEX = /^#[0-9a-f]{6}$/i;
+/* Block and link colours: tint as strongly as the text on top allows, never below readable. */
+let tintCtx = null;
+function applyTints() {
+  if (!tintCtx) return;
+  const {solid, worst, a, toward, texts, fg} = tintCtx, behind = mixRgb(solid, worst, a);
+  const ok = (cs, bg, ref) => cs.every(c => contrastRatio(c, bg) >= Math.min(4.6, contrastRatio(c, ref)));
+  const share = (max, test) => { for (let t = max; t > .03; t -= .02) if (test(t)) return t; return .03; };
+  for (const el of $$('#board .block')) {
+    let base = behind;
+    if (el.dataset.color) {
+      const c = hexRgb(el.dataset.color);
+      const t = share(.26, t => ok(texts, mixRgb(mixRgb(c, solid, t), worst, a), behind));
+      const card = mixRgb(c, solid, t); base = mixRgb(card, worst, a);
+      let tx = c; for (let k = 1; k > 0 && contrastRatio(tx, base) < 4.6; k -= .05) tx = mixRgb(c, toward, k);
+      el.style.setProperty('--tc', rgbHex(c)); el.style.setProperty('--tcard', `rgba(${card.join(',')},${a.toFixed(2)})`); el.style.setProperty('--ttext', rgbHex(tx));
+    }
+    for (const l of $$('.link[data-color]', el)) {
+      const c = hexRgb(l.dataset.color), t = share(.34, t => ok([fg], mixRgb(c, base, t), base));
+      l.style.setProperty('--lc', rgbHex(c)); l.style.setProperty('--lbg', `rgba(${c.join(',')},${t.toFixed(2)})`);
+    }
+  }
+}
 function applyContrast(mode) {
   const st = S.settings, root = document.documentElement, cs = getComputedStyle(root), v = n => hexRgb(cs.getPropertyValue(n));
   const bg = v('--bg'), solid = v('--card-solid'), fg = v('--fg'), muted = v('--muted'), faint = v('--faint');
@@ -1077,7 +1168,8 @@ function applyContrast(mode) {
   root.style.setProperty('--accent-solid', rgbHex(as)); root.style.setProperty('--on-accent', on);
   // worst spot behind the glass: brightest part of the picture in dark mode, darkest in light mode
   let worst;
-  if (st.bgImage) { const s = analyzeBg(st.bgImage); worst = s ? (dark ? s.hi : s.lo) : (s === null ? toward : null); }
+  const pic = bgFor(mode);
+  if (pic) { const s = analyzeBg(pic); worst = s ? (dark ? s.hi : s.lo) : (s === null ? toward : null); }
   else worst = mixRgb(accent, bg, .25);
   // small coloured text on the tinted tiles inside a block (event date badges): accent and "overdue" red
   const tiles = behind => {
@@ -1085,8 +1177,8 @@ function applyContrast(mode) {
     const readable = c => { let r = c; for (let t = 1; t > 0 && contrastRatio(r, tile) < 4.6; t -= .04) r = mixRgb(c, toward, t); return rgbHex(r); };
     root.style.setProperty('--accent-badge', readable(accent)); root.style.setProperty('--danger-text', readable(v('--danger')));
   };
-  if (!worst) { root.style.removeProperty('--card'); root.style.removeProperty('--bar'); tiles(solid); return; }   // picture still loading; called again when ready
-  if (st.bgImage) worst = mixRgb(bg, worst, Math.min(1, Math.max(0, +(st.bgDim ?? .35))));   // the "dim" overlay
+  if (!worst) { root.style.removeProperty('--card'); root.style.removeProperty('--bar'); tiles(solid); tintCtx = {solid, worst: solid, a: 1, toward, texts: [fg, muted, faint, at], fg}; applyTints(); return; }   // picture still loading; called again when ready
+  if (pic) worst = mixRgb(bg, worst, Math.min(1, Math.max(0, +(st.bgDim ?? .35))));   // the "dim" overlay
   const need = (alpha, base) => { const behind = mixRgb(solid, worst, alpha); return [fg, muted, faint, at].every(c => contrastRatio(c, behind) >= 4.6) ? alpha : null; };
   const pick = base => { for (let a = base; a < 1; a += .01) if (need(a)) return a; return 1; };
   const a0 = pick(dark ? .74 : .8), b = pick(.62);
@@ -1098,6 +1190,7 @@ function applyContrast(mode) {
   if (g) root.style.setProperty('--glass-shadow', dark ? `0 1px 2px rgba(0,0,0,${(.4 + .3 * g).toFixed(2)})` : `0 0 3px rgba(255,255,255,${(.6 + .3 * g).toFixed(2)})`);
   else root.style.removeProperty('--glass-shadow');
   tiles(mixRgb(solid, worst, a));
+  tintCtx = {solid, worst, a, toward, texts: [fg, muted, faint, at], fg}; applyTints();
 }
 function applyTheme() {
   const st = S.settings;
@@ -1107,8 +1200,8 @@ function applyTheme() {
   document.documentElement.style.setProperty('--dim', st.bgDim ?? .35);
   document.documentElement.style.setProperty('--blur', (st.bgBlur || 0) + 'px');
   applyContrast(mode);
-  const bg = $('#bg');
-  if (st.bgImage) { bg.style.backgroundImage = `url("${st.bgImage.replace(/"/g, '%22')}")`; document.body.classList.add('has-bg'); }
+  const bg = $('#bg'), pic = bgFor(mode);
+  if (pic) { bg.style.backgroundImage = `url("${pic.replace(/"/g, '%22')}")`; document.body.classList.add('has-bg'); }
   else { bg.style.backgroundImage = ''; document.body.classList.remove('has-bg'); }
   document.title = st.title || 'Home';
   $('#btn-theme').innerHTML = ICON[st.theme === 'auto' ? 'auto' : st.theme === 'dark' ? 'moon' : 'sun'];
@@ -1145,6 +1238,9 @@ function render() {
   applyTheme(); renderTabs();
   document.body.classList.toggle('editing', editing);
   $('#btn-edit').classList.toggle('on', editing);
+  /* redrawing must not interrupt someone typing in a search box */
+  const typing = document.activeElement?.matches?.('#board .search input') ? document.activeElement : null;
+  const kept = typing && {id: typing.closest('.block').dataset.id, value: typing.value};
   const board = $('#board'); board.innerHTML = '';
   layoutMissing(page(), S.settings.columns);
   const blocks = [...page().blocks].sort((a, b) => a.pos.y - b.pos.y || a.pos.x - b.pos.x);
@@ -1152,7 +1248,8 @@ function render() {
   if (editing) for (let i = 0; i < GC; i++) { const c = h('div', {class: 'gcol'}); c.style.gridColumn = String(i + 1); c.style.gridRow = `1 / span ${bottom + 60}`; board.append(c); }
   for (const b of blocks) board.append(renderBlock(b));
   if (editing || !blocks.length) { const t = h('button', {class: 'addtile', onclick: addBlockDialog}, editing ? '+ Add block' : 'This page is empty — click to add a block'); setPlace(t, {x: 0, y: bottom, w: 3, h: 14}); board.append(t); }
-  applyFilter(); updateSaveBtn(); tickClock();
+  if (kept) { const q = $(`#board .block[data-id="${CSS.escape(kept.id)}"] .search input`); if (q) { q.value = kept.value; q.focus({preventScroll: true}); } }
+  applyTints(); applyFilter(); updateSaveBtn(); tickClock();
   requestAnimationFrame(fitWrappedLinks);
 }
 /* Link names in tile view wrap onto extra lines. If that leaves a tile block a little short
@@ -1169,9 +1266,25 @@ function fitWrappedLinks() {
   if (changed) { markDirty(); render(); }
 }
 
+/* Redraw one block's contents and leave every other block (players, open notes) alone. */
+function redrawBody(b) {
+  const bb = $(`#board .block[data-id="${CSS.escape(b.id)}"] .bb`); if (!bb) return;
+  const top = bb.scrollTop, fresh = TYPES[b.type].render(b); bb.replaceChildren(fresh); bb.scrollTop = top;
+}
+/* Settings → Auto-refresh: fetch weather and feeds again while the page stays open. If a fetch fails,
+   what is already on screen stays. */
+let lastRefresh = Date.now();
+async function autoRefresh() {
+  const every = +S.settings.refresh || 0;
+  if (!every || document.hidden || editing || modalOpen() || Date.now() - lastRefresh < every * 60e3) return;
+  lastRefresh = Date.now();
+  for (const b of page().blocks) { const t = TYPES[b.type]; if (t?.refresh) t.refresh(b).then(ok => { if (ok && page().blocks.includes(b)) redrawBody(b); }).catch(() => {}); }
+}
+
 function renderBlock(b) {
   const card = h('section', {class: `block t-${b.type}` + (b.collapsed ? ' collapsed' : '') + (!b.title ? ' notitle' : ''), 'data-id': b.id});
   setPlace(card, b.pos);
+  if (HEX.test(b.color || '')) { card.dataset.color = b.color; card.classList.add('tinted'); }
   const acts = h('div', {class: 'act'});
   const type = TYPES[b.type] || TYPES.unknown;
   if (type.actions) acts.append(...type.actions(b));
@@ -1201,9 +1314,10 @@ function renderBlock(b) {
     const dt = e.dataTransfer;
     if (b.type !== 'links') return;
     e.preventDefault(); e.stopPropagation();
-    const beforeEl = e.target.closest?.('.link'); const beforeId = beforeEl?.dataset.id || null;
+    const fixed = linksLocked(b);
+    const beforeEl = e.target.closest?.('.link'); const beforeId = fixed ? null : beforeEl?.dataset.id || null;
     const internal = dt.getData('application/x-hp-link');
-    if (internal) { moveLink(JSON.parse(internal), b, beforeId); return; }
+    if (internal) { if (fixed) { toast('Links in this block are locked — press E to move them'); return; } moveLink(JSON.parse(internal), b, beforeId); return; }
     const got = linksFromDataTransfer(dt);
     if (got.length) addLinks(got, b, beforeId);
   });
@@ -1222,27 +1336,34 @@ const TYPES = {
       if (!b.items.length) list.append(h('div', {class: 'empty'}, 'Drag a link or tab here, or press +'));
       return list;
     },
-    edit: b => [fld('Layout', h('select', {onchange: e => b.view = e.target.value}, h('option', {value: 'list', selected: b.view !== 'grid'}, 'List'), h('option', {value: 'grid', selected: b.view === 'grid'}, 'Icon grid')))]
+    edit: b => [fld('Layout', h('select', {onchange: e => b.view = e.target.value}, h('option', {value: 'list', selected: b.view !== 'grid'}, 'List'), h('option', {value: 'grid', selected: b.view === 'grid'}, 'Icon grid'))),
+      h('label', {class: 'check'}, h('input', {type: 'checkbox', checked: !!b.lock, onchange: e => { if (e.target.checked) b.lock = true; else delete b.lock; }}),
+        h('span', {}, 'Lock links in place (they only move in edit mode)')),
+      b.items.length ? linkColors(b) : null]
   },
   search: {
-    label: 'Search box', desc: 'One box, several engines. Use %s in the URL for the query.',
+    label: 'Search box', desc: 'One box, several engines. Type a web address to go straight to it.',
     make: () => ({title: '', current: 0, engines: [{name: 'Google', url: 'https://www.google.com/search?q=%s'}, {name: 'Bing', url: 'https://www.bing.com/search?q=%s'}]}),
     render(b) {
       b.current = Math.min(b.current || 0, Math.max(0, b.engines.length - 1));
       const inp = h('input', {type: 'search', class: 'q', placeholder: `Search ${b.engines[b.current]?.name || ''}…`, autocomplete: 'off'});
       const go = (e) => { e.preventDefault(); const q = inp.value.trim(); if (!q) return; const eng = b.engines[b.current]; if (!eng) return;
+        const direct = b.direct !== false && typedAddress(q); if (direct) { openUrl(direct, e.ctrlKey); return; }
         const url = eng.url.includes('%s') ? eng.url.replace('%s', encodeURIComponent(q)) : eng.url + encodeURIComponent(q);
         openUrl(url, e.ctrlKey); };
       const form = h('form', {class: 'search', onsubmit: go}, inp);
       const chips = h('div', {class: 'engines'}, b.engines.map((en, i) => h('button', {type: 'button', class: 'chip' + (i === b.current ? ' on' : ''), onclick: () => {
         b.current = i; $$('.chip', chips).forEach((c, j) => c.classList.toggle('on', j === i)); inp.placeholder = `Search ${en.name}…`; inp.focus(); markDirty(); }}, en.name)));
+      inp.addEventListener('keydown', e => { if (e.key === 'Escape' && inp.value === '') inp.blur(); });
       inp.addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && inp.value === '' && b.engines.length > 1) { e.preventDefault(); chips.children[(b.current + 1) % b.engines.length].click(); } });
       return h('div', {}, form, b.engines.length > 1 ? chips : null);
     },
     edit: b => {
       const ta = h('textarea', {class: 'f', value: b.engines.map(e => `${e.name} | ${e.url}`).join('\n'), oninput: e => {
         b.engines = e.target.value.split('\n').map(l => l.split('|').map(s => s.trim())).filter(([n, u]) => n && u && safeUrl(u.replace('%s', 'x'))).map(([name, url]) => ({name, url})); }});
-      return [fld('Engines — one per line: Name | URL with %s', ta, 'Tip: Tab in an empty search box cycles engines.')];
+      return [fld('Engines — one per line: Name | URL with %s', ta, 'Tip: Tab in an empty search box cycles engines.'),
+        fld('When you type a web address', h('select', {onchange: e => { if (e.target.value === '1') delete b.direct; else b.direct = false; }},
+          h('option', {value: '1', selected: b.direct !== false}, 'Go to the site'), h('option', {value: '0', selected: b.direct === false}, 'Search for it')), 'For example github.com or localhost:8080.')];
     }
   },
   notes: {
@@ -1275,6 +1396,44 @@ const TYPES = {
     },
     edit: b => [fld('Font', h('select', {onchange: e => b.mono = e.target.value === 'mono'}, h('option', {value: 'sans', selected: !b.mono}, 'Normal'), h('option', {value: 'mono', selected: !!b.mono}, 'Monospace (code)')))]
   },
+  todo: {
+    label: 'To-do list', desc: 'Tasks to tick off. Click a task to change it, drag to reorder.',
+    make: () => ({title: 'To do', items: []}),
+    actions: b => [iconBtn('check', 'Remove finished tasks', () => { const n = (b.items || []).filter(t => t.done).length; if (!n) { toast('No finished tasks'); return; }
+      b.items = b.items.filter(t => !t.done); commit(); toast(`Removed ${n} finished task${n > 1 ? 's' : ''}`); })],
+    render: b => todoList(b),
+    edit: b => [fld('Finished tasks', h('select', {onchange: e => { if (e.target.value) b.doneAs = e.target.value; else delete b.doneAs; }},
+      [['', 'Move to the bottom'], ['keep', 'Leave where they are'], ['hide', 'Hide']].map(([v, l]) => h('option', {value: v, selected: (b.doneAs || '') === v}, l))))]
+  },
+  countdown: {
+    label: 'Countdown', desc: 'Days left until a date, in large type. Use your own date or one of your events.',
+    make: () => ({title: '', event: '', name: '', date: '', yearly: false}),
+    render(b) {
+      const today = midnight(); let name = b.name, d = null;
+      if (b.event) {
+        const ev = allEvents().find(x => x.ev.id === b.event)?.ev;
+        if (!ev) return h('div', {class: 'empty', style: {cursor: 'pointer'}, onclick: () => blockEditor(b)}, 'That event was deleted — click to choose another.');
+        name = ev.title; d = nextOcc(ev, today);
+      } else if (b.date) d = nextOcc({date: b.date, repeat: b.yearly ? 'yearly' : 'once'}, today);
+      if (!d) return h('div', {class: 'empty', style: {cursor: 'pointer'}, onclick: () => blockEditor(b)}, 'Click to choose a date.');
+      const n = dayDiff(today, d), k = Math.abs(n), wk = Math.floor(k / 7), rest = k % 7;
+      return h('div', {class: 'cdn', title: k >= 14 ? `${wk} weeks${rest ? ` and ${rest} day${rest > 1 ? 's' : ''}` : ''}` : null},
+        h('div', {class: 'n' + (n ? '' : ' word')}, n ? k.toLocaleString() : 'Today'),
+        n ? h('div', {class: 'u'}, (k === 1 ? 'day ' : 'days ') + (n > 0 ? 'left' : 'ago')) : null,
+        name ? h('div', {class: 'w'}, name) : null,
+        h('div', {class: 'msg-muted'}, fmtDate(d, true)));
+    },
+    edit: b => {
+      const own = h('div', {style: {display: b.event ? 'none' : 'flex', flexDirection: 'column', gap: '14px'}},
+        h('div', {class: 'row'}, fld('What for', h('input', {type: 'text', value: b.name || '', placeholder: 'e.g. Beach trip', oninput: e => b.name = e.target.value.trim()})),
+          fld('Date', h('input', {type: 'date', value: b.date || '', oninput: e => b.date = e.target.value}))),
+        h('label', {class: 'check'}, h('input', {type: 'checkbox', checked: !!b.yearly, onchange: e => b.yearly = e.target.checked}), h('span', {}, 'Repeats every year')));
+      const evs = allEvents().sort((x, y) => x.ev.title.localeCompare(y.ev.title));
+      return [fld('Count down to', h('select', {onchange: e => { b.event = e.target.value; own.style.display = b.event ? 'none' : 'flex'; }},
+        h('option', {value: '', selected: !b.event}, 'My own date'), evs.map(({ev}) => h('option', {value: ev.id, selected: b.event === ev.id}, ev.title))),
+        evs.length ? null : 'Events you add to an “Upcoming events” block can be chosen here too.'), own];
+    }
+  },
   feed: {
     label: 'RSS / Atom feed', desc: 'Latest headlines from a feed. Needs the site to allow it, or a relay.',
     make: () => ({title: 'News', url: '', count: 8}),
@@ -1297,17 +1456,19 @@ const TYPES = {
       }
       return box;
     },
+    async refresh(b) { if (!b.url) return false; const items = parseFeed(await fetchText(b.url)); if (!items.length) return false; cacheSet('feed:' + b.url, items); return true; },
     edit: b => [fld('Feed URL', h('input', {type: 'url', value: b.url, oninput: e => b.url = e.target.value.trim()})),
       fld('Items to show', h('input', {type: 'number', min: 1, max: 30, value: b.count || 8, oninput: e => b.count = +e.target.value || 8}))]
   },
   weather: {
     label: 'Weather', desc: 'Current conditions and 4-day outlook (Open-Meteo, no key).',
     make: () => ({title: 'Weather', place: '', lat: null, lon: null, units: 'F'}),
+    url: b => `https://api.open-meteo.com/v1/forecast?latitude=${b.lat}&longitude=${b.lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4${b.units !== 'C' ? '&temperature_unit=fahrenheit&wind_speed_unit=mph' : ''}`,
+    async refresh(b) { if (b.lat == null) return false; const u = this.url(b), d = JSON.parse(await fetchWithTimeout(u)); if (!d.current) return false; cacheSet('wx:' + u, d); return true; },
     render(b) {
       const box = h('div', {});
       if (b.lat == null) { box.append(h('div', {class: 'msg-muted'}, 'Set a location in block settings.')); return box; }
-      const f = b.units !== 'C';
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${b.lat}&longitude=${b.lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4${f ? '&temperature_unit=fahrenheit&wind_speed_unit=mph' : ''}`;
+      const f = b.units !== 'C', url = this.url(b);
       const draw = (d) => {
         box.innerHTML = '';
         const c = d.current, [em, txt] = wxCode(c.weather_code);
@@ -1407,26 +1568,38 @@ const TYPES = {
       h('div', {class: 'hint msg-muted'}, `${(b.events || []).length} event(s) stored. Use the list icon on the block to see them all or bulk-add.`)]
   },
   quote: {
-    label: 'Quote of the day', desc: 'A random quote, from the web when online or a built-in list when not.',
+    label: 'Quote of the day', desc: 'A quote from the web, the built-in list, or your own list.',
     make: () => ({title: 'Quote of the day', mode: 'daily', source: 'online'}),
-    actions: b => [iconBtn('refresh', 'New quote', () => { QUOTE_SESSION[b.id] = null; localStorage.removeItem(LS.cache + 'quote:' + b.id); render(); })],
+    actions: b => [iconBtn('refresh', 'New quote', () => { QUOTE_PREV[b.id] = (b.mode === 'open' ? QUOTE_SESSION[b.id] : cacheGet('quote:' + b.id, 864e5 * 2)?.q)?.i; forgetQuote(b); redrawBody(b); })],
     render(b) {
       const box = h('div', {});
-      const draw = q => { box.innerHTML = ''; box.append(h('div', {class: 'qt'}, String(q.quote || '').trim().replace(/^["“”']+|["“”']+$/g, '').trim()), h('div', {class: 'qa'}, '— ' + (q.author || 'Unknown'))); };
+      const draw = q => { box.innerHTML = ''; box.append(h('div', {class: 'qt'}, String(q.quote || '').trim().replace(/^["“”']+|["“”']+$/g, '').trim()), q.author || q.i == null ? h('div', {class: 'qa'}, '— ' + (q.author || 'Unknown')) : ''); };
       const key = 'quote:' + b.id;
       let q = b.mode === 'open' ? QUOTE_SESSION[b.id] : (() => { const c = cacheGet(key, 864e5 * 2); return c && c.day === isoDay(midnight()) ? c.q : null; })();
       if (q) { draw(q); return box; }
       const keep = q => { if (b.mode === 'open') QUOTE_SESSION[b.id] = q; else cacheSet(key, {day: isoDay(midnight()), q}); draw(q); };
       const builtin = () => BUILTIN_QUOTES[Math.floor(Math.random() * BUILTIN_QUOTES.length)];
-      if (b.source === 'builtin' || !navigator.onLine) { keep(builtin()); return box; }
+      const own = b.source === 'own' ? ownQuotes(b) : [];
+      if (own.length) {   // once a day: work through the list in order, so every computer shows the same one
+        const prev = QUOTE_PREV[b.id]; delete QUOTE_PREV[b.id];
+        const i = prev != null ? (prev + 1) % own.length : b.mode === 'open' ? Math.floor(Math.random() * own.length) : dayDiff(new Date(2000, 0, 1), midnight()) % own.length;
+        keep({...own[i], i}); return box;
+      }
+      if (b.source === 'builtin' || b.source === 'own' || !navigator.onLine) { keep(builtin()); return box; }
+      const late = fn => { if (!['builtin', 'own'].includes(b.source)) fn(); };   // ignore the answer if the source was changed meanwhile
       box.append(h('div', {class: 'msg-muted'}, h('span', {class: 'spin'}), ' Finding a quote…'));
-      fetchText('https://dummyjson.com/quotes/random').then(t => { const j = JSON.parse(t); if (!j.quote) throw 0; keep({quote: j.quote, author: j.author}); })
-        .catch(() => keep(builtin()));
+      fetchText('https://dummyjson.com/quotes/random').then(t => { const j = JSON.parse(t); if (!j.quote) throw 0; late(() => keep({quote: j.quote, author: j.author})); })
+        .catch(() => late(() => keep(builtin())));
       return box;
     },
-    edit: b => [h('div', {class: 'row'},
+    edit: b => {
+      const mine = fld('Your quotes — one per line: Quote | Author', h('textarea', {class: 'f', value: b.quotes || '', placeholder: 'Well begun is half done. | Aristotle\nCall your mother.', oninput: e => b.quotes = e.target.value}),
+        'The author is optional. Until you add some, the built-in list is used.');
+      mine.style.display = b.source === 'own' ? '' : 'none';
+      return [h('div', {class: 'row'},
       fld('New quote', h('select', {onchange: e => b.mode = e.target.value}, h('option', {value: 'daily', selected: b.mode !== 'open'}, 'Once a day'), h('option', {value: 'open', selected: b.mode === 'open'}, 'Every time the page opens'))),
-      fld('Source', h('select', {onchange: e => b.source = e.target.value}, h('option', {value: 'online', selected: b.source !== 'builtin'}, 'Online (DummyJSON), built-in when offline'), h('option', {value: 'builtin', selected: b.source === 'builtin'}, 'Built-in list only'))))]
+      fld('Source', h('select', {onchange: e => { b.source = e.target.value; mine.style.display = b.source === 'own' ? '' : 'none'; }}, h('option', {value: 'online', selected: !['builtin', 'own'].includes(b.source)}, 'Online (DummyJSON), built-in when offline'), h('option', {value: 'builtin', selected: b.source === 'builtin'}, 'Built-in list only'), h('option', {value: 'own', selected: b.source === 'own'}, 'My own quotes')))), mine];
+    }
   },
   history: {
     label: 'On this day', desc: 'Events from history on today’s date, from Wikipedia.',
@@ -1514,7 +1687,78 @@ const TYPES = {
   },
   unknown: { label: 'Unknown', render: b => h('div', {class: 'msg-muted'}, `Unknown block type “${b.type}”.`) }
 };
-const ADDABLE = ['links', 'search', 'notes', 'events', 'quote', 'history', 'spotify', 'feed', 'weather', 'clocks', 'embed', 'html'];
+const ADDABLE = ['links', 'search', 'notes', 'todo', 'events', 'countdown', 'quote', 'history', 'spotify', 'feed', 'weather', 'clocks', 'embed', 'html'];
+
+/* ---------- to-do list ---------- */
+const TASK_MIME = 'application/x-hp-task';
+function todoList(b) {
+  b.items ||= [];
+  const list = h('div', {class: 'tdlist'});
+  const changed = () => { markDirty(); draw(); };
+  const editTask = (t, tx) => {
+    const inp = h('input', {type: 'text', value: t.text}); let off = false;
+    const fin = keep => { if (off) return; off = true; const v = inp.value.trim();
+      if (keep && !v) b.items = b.items.filter(x => x !== t); else if (keep) t.text = v;
+      if (keep) changed(); else draw(); };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') fin(true); else if (e.key === 'Escape') fin(false); });
+    inp.addEventListener('blur', () => fin(true));
+    tx.parentNode.draggable = false; tx.replaceWith(inp); inp.focus();
+  };
+  const row = t => {
+    const tx = h('span', {class: 'tx', title: 'Click to change'}, t.text);
+    const el = h('div', {class: 'td' + (t.done ? ' done' : ''), draggable: 'true'},
+      h('button', {class: 'box', type: 'button', role: 'checkbox', 'aria-checked': String(!!t.done), 'aria-label': t.text, onclick: () => { if (t.done) delete t.done; else t.done = true; changed(); }}, '✓'),
+      tx, h('button', {class: 'rm', type: 'button', title: 'Delete task', onclick: () => { b.items = b.items.filter(x => x !== t); changed(); }}, '×'));
+    tx.addEventListener('click', () => editTask(t, tx));
+    el.addEventListener('dragstart', e => { e.dataTransfer.setData(TASK_MIME, JSON.stringify({block: b.id, id: t.id})); e.dataTransfer.effectAllowed = 'move'; });
+    el.addEventListener('dragover', e => { if (e.dataTransfer.types.includes(TASK_MIME)) el.classList.add('before'); });
+    el.addEventListener('dragleave', () => el.classList.remove('before'));
+    el.dataset.id = t.id; return el;
+  };
+  const draw = () => {
+    const top = list.scrollTop, items = b.doneAs === 'keep' ? b.items : [...b.items.filter(t => !t.done), ...(b.doneAs === 'hide' ? [] : b.items.filter(t => t.done))];
+    list.replaceChildren(...(items.length ? items.map(row) : [h('div', {class: 'empty'}, b.items.length ? 'All done!' : 'Nothing to do yet.')])); list.scrollTop = top;
+  };
+  const addTasks = text => {
+    const lines = text.split('\n').map(x => x.replace(/^\s*(?:[-*•]\s+)?(?:\[[ xX]?\]\s*)?/, '').trim()).filter(Boolean); if (!lines.length) return false;
+    b.items.push(...lines.map(x => ({id: uid(), text: x}))); changed();
+    const open = $$('.td:not(.done)', list); open[open.length - 1]?.scrollIntoView({block: 'nearest'}); return true;
+  };
+  const add = h('input', {type: 'text', placeholder: 'Add a task…', 'aria-label': 'Add a task', onkeydown: e => { if (e.key === 'Enter' && addTasks(add.value)) add.value = ''; else if (e.key === 'Escape') add.blur(); },
+    onpaste: e => { const t = e.clipboardData.getData('text'); if (/\n/.test(t.trim())) { e.preventDefault(); addTasks(t); } }});   // pasting several lines adds several tasks
+  const box = h('div', {class: 'todo'}, list, add);
+  box.addEventListener('dragover', e => { if (e.dataTransfer.types.includes(TASK_MIME)) { e.preventDefault(); e.stopPropagation(); } });
+  box.addEventListener('drop', e => {
+    const raw = e.dataTransfer.getData(TASK_MIME); if (!raw) return;
+    e.preventDefault(); e.stopPropagation();
+    const {block, id} = JSON.parse(raw), src = findBlock(block)?.block, t = src?.items.find(x => x.id === id); if (!t) return;
+    const beforeId = e.target.closest?.('.td')?.dataset.id; if (beforeId === id) { draw(); return; }
+    src.items = src.items.filter(x => x !== t);
+    const k = b.items.findIndex(x => x.id === beforeId); k < 0 ? b.items.push(t) : b.items.splice(k, 0, t);
+    changed(); if (src !== b) redrawBody(src);
+  });
+  draw(); return box;
+}
+const allEvents = () => S.pages.flatMap(p => p.blocks.filter(b => b.type === 'events').flatMap(b => (b.events || []).map(ev => ({b, ev}))));
+
+/* ---------- colours ---------- */
+/* swatches + any colour + None; calls set('#rrggbb') or set('') */
+function colorPick(value, set) {
+  const none = h('button', {type: 'button', class: 'chip', onclick: () => put('')}, 'None');
+  const sws = ACCENTS.map(c => h('button', {type: 'button', class: 'sw', style: {background: c}, title: c, onclick: () => put(c)}));
+  const any = h('input', {type: 'color', title: 'Any color', oninput: e => put(e.target.value)});
+  const show = v => { none.classList.toggle('on', !v); sws.forEach((x, i) => x.classList.toggle('on', ACCENTS[i] === v)); any.value = v || '#888888'; };
+  const put = v => { show(v); set(v); };
+  show(HEX.test(value || '') ? value.toLowerCase() : '');
+  return h('div', {class: 'cpick'}, none, sws, any);
+}
+function linkColors(b) {
+  const box = h('div', {class: 'lcolors'});
+  const d = h('details', {}, h('summary', {}, 'Colors for single links'), box);
+  d.addEventListener('toggle', () => { if (d.open && !box.childElementCount) box.append(...b.items.map(l => h('div', {}, h('span', {class: 'nm', title: l.title}, l.title || hostOf(l.url)),
+    colorPick(l.color, v => { if (v) l.color = v; else delete l.color; })))); });
+  return d;
+}
 
 /* ---------- spotify helpers ---------- */
 const SPOTIFY_TYPES = ['playlist', 'album', 'track', 'artist', 'show', 'episode'];
@@ -1550,7 +1794,9 @@ function spotifyEmbedUrl(u, dark) { const m = parseSpotify(u); return m ? `https
 function spotifyOpenUrl(u) { const m = parseSpotify(u); return m ? `https://open.spotify.com/${m.type}/${m.id}` : null; }
 
 /* ---------- quote + history helpers ---------- */
-const QUOTE_SESSION = {}, HIST_SEED = {};
+const QUOTE_SESSION = {}, QUOTE_PREV = {}, HIST_SEED = {};
+function forgetQuote(b) { delete QUOTE_SESSION[b.id]; localStorage.removeItem(LS.cache + 'quote:' + b.id); }
+function ownQuotes(b) { return String(b.quotes || '').split('\n').map(l => { const k = l.lastIndexOf('|'); return k < 0 ? {quote: l.trim(), author: ''} : {quote: l.slice(0, k).trim(), author: l.slice(k + 1).trim()}; }).filter(q => q.quote); }
 const BUILTIN_QUOTES = [
   ['The secret of getting ahead is getting started.', 'Mark Twain'],
   ['Well done is better than well said.', 'Benjamin Franklin'],
@@ -1617,7 +1863,7 @@ function nextOcc(ev, from) {
 }
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
 const relDay = n => n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : n < 0 ? `${-n} days ago` : `in ${n} days`;
-function fmtTime(t) { const [hh, mm] = t.split(':').map(Number); return new Date(2000, 0, 1, hh, mm).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'}); }
+function fmtTime(t) { const [hh, mm] = t.split(':').map(Number); return fmtClock(new Date(2000, 0, 1, hh, mm)); }
 function evDetail(ev, occ) {
   const {y} = evParts(ev), parts = [];
   if (ev.repeat === 'yearly' && !ev.noYear && y) { const n = occ.getFullYear() - y;
@@ -1896,10 +2142,16 @@ function notesKey(e, ta) {
   }
 }
 
+const linksLocked = b => !!b.lock && !editing;
+const PAGE_KEYS = {s: 'the search box', e: 'edit mode', a: 'adding links'};
+const allLinks = () => S.pages.flatMap(p => p.blocks.filter(b => b.type === 'links').flatMap(b => b.items));
+/* open a link the way clicking it would */
+function openLink(l, forceTab) { const u = safeUrl(l.url); if (!u) return; if (l.open === 'window' && !forceTab) openInWindow(u); else openUrl(u, forceTab); }
 function linkEl(b, l) {
   const href = safeUrl(l.url) || '#';
-  const win = l.open === 'window';
-  const a = h('a', {class: 'link', href, 'data-id': l.id, title: `${l.title}\n${l.url}${win ? '\nOpens in a new window' : ''}`, target: S.settings.newTab || win ? '_blank' : null, rel: 'noopener', draggable: 'true'});
+  const win = l.open === 'window', fixed = linksLocked(b);
+  const a = h('a', {class: 'link', href, 'data-id': l.id, title: `${l.title}\n${l.url}${win ? '\nOpens in a new window' : ''}${l.key ? '\nShortcut: ' + l.key.toUpperCase() : ''}`, target: S.settings.newTab || win ? '_blank' : null, rel: 'noopener', draggable: fixed ? 'false' : 'true'});
+  if (HEX.test(l.color || '')) { a.dataset.color = l.color; a.classList.add('tinted'); }
   if (win) a.dataset.open = 'window';
   const host = hostOf(href);
   const ic = h('span', {class: 'ic', style: {background: colorFor(host || l.title)}}, (l.title || host || '?').trim().charAt(0).toUpperCase());
@@ -1922,11 +2174,12 @@ function linkEl(b, l) {
     else if (win && e.button === 0 && !(e.ctrlKey || e.shiftKey || e.metaKey || e.altKey)) { e.preventDefault(); openInWindow(href); }
   });
   a.addEventListener('dragstart', e => {
+    if (fixed) { e.preventDefault(); return; }
     e.dataTransfer.setData('application/x-hp-link', JSON.stringify({blockId: b.id, linkId: l.id}));
     e.dataTransfer.setData('text/uri-list', href); e.dataTransfer.setData('text/plain', href);
     e.dataTransfer.effectAllowed = 'copyMove';
   });
-  a.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('application/x-hp-link') || e.dataTransfer.types.includes('text/uri-list')) a.classList.add('drop-before'); });
+  a.addEventListener('dragover', e => { if (!fixed && (e.dataTransfer.types.includes('application/x-hp-link') || e.dataTransfer.types.includes('text/uri-list'))) a.classList.add('drop-before'); });
   a.addEventListener('dragleave', () => a.classList.remove('drop-before'));
   a.addEventListener('drop', () => a.classList.remove('drop-before'));
   return a;
@@ -1978,7 +2231,7 @@ function showLocation(c) {
   const el = $('#greet .gl'); if (!el) return;
   if (!S.settings.showLocation || !c || !c.name) { el.hidden = true; el.textContent = ''; return; }
   el.hidden = false; el.textContent = c.name; requestAnimationFrame(() => tickClock());
-  el.title = `Your browser’s location (${c.lat.toFixed(3)}, ${c.lon.toFixed(3)}), updated ${new Date(c.at).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'})}`;
+  el.title = `Your browser’s location (${c.lat.toFixed(3)}, ${c.lon.toFixed(3)}), updated ${fmtClock(new Date(c.at))}`;
 }
 async function placeName(lat, lon) {
   try {
@@ -2010,6 +2263,21 @@ function refreshLocation(force = false) {
 }
 
 /* ---------- clocks + greeting ---------- */
+/* Settings → Clock & date. "auto" follows the browser's language, as before. */
+function fmtClock(d, {seconds = false, tz} = {}) {
+  const o = {hour: 'numeric', minute: '2-digit', timeZone: tz}; if (seconds) o.second = '2-digit';
+  if (S.settings.clock === '12') o.hourCycle = 'h12'; else if (S.settings.clock === '24') { o.hourCycle = 'h23'; o.hour = '2-digit'; }
+  return d.toLocaleTimeString(undefined, o);
+}
+const DATE_STYLES = {
+  auto: (d, y) => d.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric', year: y ? 'numeric' : undefined}),
+  short: (d, y) => d.toLocaleDateString(undefined, {weekday: 'short', month: 'short', day: 'numeric', year: y ? 'numeric' : undefined}),
+  dayfirst: (d, y) => `${d.toLocaleDateString(undefined, {weekday: 'long'})}, ${d.getDate()} ${d.toLocaleDateString(undefined, {month: 'long'})}${y ? ' ' + d.getFullYear() : ''}`,
+  mdy: d => `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`,
+  dmy: d => `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`,
+  iso: d => isoDay(d)
+};
+const fmtDate = (d, withYear) => (DATE_STYLES[S.settings.dateStyle] || DATE_STYLES.auto)(d, withYear);
 function validTz(tz) { if (!tz) return true; try { new Intl.DateTimeFormat(undefined, {timeZone: tz}); return true; } catch { return false; } }
 /* Large clock header: line the top of the date up with the top of the time, and the bottom of the
    location up with the bottom of the time. Measured from the real glyphs, so it holds for any font. */
@@ -2038,10 +2306,11 @@ function tickClock() {
   const mode = S.settings.header || (S.settings.greeting ? 'greeting' : 'title');
   document.body.classList.toggle('hdr-clock', mode === 'clock');
   $('#greet .g1').textContent = mode === 'greeting' ? g : (S.settings.title || 'Home');
-  $('#greet .gd').textContent = now.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric', year: mode === 'clock' ? 'numeric' : undefined});
-  $('#greet .gt').textContent = now.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+  $('#greet .gd').textContent = fmtDate(now, mode === 'clock');
+  const seconds = !!S.settings.clockSeconds;
+  $('#greet .gt').textContent = fmtClock(now, {seconds});
   alignClockHeader(mode === 'clock');
-  $$('[data-tz]').forEach(el => { const tz = el.dataset.tz || undefined; el.textContent = now.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit', timeZone: tz}); });
+  $$('[data-tz]').forEach(el => { const tz = el.dataset.tz || undefined; el.textContent = fmtClock(now, {seconds, tz}); });
   $$('[data-tzd]').forEach(el => { const tz = el.dataset.tzd || undefined; el.textContent = now.toLocaleDateString(undefined, {weekday: 'short', timeZone: tz}); });
 }
 function relTime(d) { const t = new Date(d); if (isNaN(t)) return ''; const s = (Date.now() - t) / 1000;
@@ -2113,14 +2382,21 @@ function linkEditor(b, l) {
     .map(([v, n]) => h('option', {value: v, selected: (l.iconBg || 'auto') === v}, n)));
   const how = h('select', {}, h('option', {value: '', selected: l.open !== 'window'}, S.settings.newTab ? 'New tab (default)' : 'Same tab (default)'),
     h('option', {value: 'window', selected: l.open === 'window'}, 'New window'));
+  const key = h('input', {type: 'text', value: (l.key || '').toUpperCase(), maxlength: 1, placeholder: 'None', oninput: e => { e.target.value = e.target.value.toUpperCase(); }});
   const targets = linkBlocks();
   const mv =h('select', {}, targets.map(({p, b: x}) => h('option', {value: x.id, selected: x === b}, (S.pages.length > 1 ? p.name + ' › ' : '') + (x.title || 'Links'))));
   const fetchBtn = h('button', {type: 'button', class: 'btn', onclick: async () => { fetchBtn.disabled = true; const nu = normalizeUrl(u.value) || u.value; const r = await fetchTitle(nu); fetchBtn.disabled = false; t.value = r || guessTitle(nu); if (!r) toast(S.settings.relay ? 'Could not read that page — used a name from the URL' : 'Used a name from the URL (add a relay to fetch real titles)'); }}, 'Auto-name');
-  modal('Edit link', [fld('Name', h('div', {class: 'row'}, t, fetchBtn)), fld('URL', u), h('div', {class: 'row'}, fld('Icon URL (optional)', ic), fld('Icon background', icbg)), h('div', {class: 'row'}, fld('Open in', how), fld('Block', mv))], [
+  modal('Edit link', [fld('Name', h('div', {class: 'row'}, t, fetchBtn)), fld('URL', u), h('div', {class: 'row'}, fld('Icon URL (optional)', ic), fld('Icon background', icbg)), h('div', {class: 'row'}, fld('Open in', how), fld('Block', mv)),
+    fld('Shortcut key (optional)', key, 'One letter or number. Press it anywhere on the page, when you’re not typing, to open this link.')], [
     h('button', {class: 'btn danger left', onclick: () => { b.items = b.items.filter(x => x !== l); closeModal(); commit(); }}, 'Delete'),
     h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
     h('button', {class: 'btn primary', onclick: () => {
       const nu = normalizeUrl(u.value); if (!nu) { toast('That URL is not valid'); return; }
+      const kv = key.value.trim().toLowerCase();
+      if (kv && !/^[a-z0-9]$/.test(kv)) { toast('The shortcut must be one letter or number'); return; }
+      if (PAGE_KEYS[kv]) { toast(`${kv.toUpperCase()} is already the key for ${PAGE_KEYS[kv]}`); return; }
+      const taken = kv && allLinks().find(x => x !== l && x.key === kv); if (taken) { toast(`${kv.toUpperCase()} already opens “${taken.title}”`); return; }
+      if (kv) l.key = kv; else delete l.key;
       l.url = nu; l.title = t.value.trim() || guessTitle(nu); const icv = safeUrl(ic.value.trim()); if (icv) l.icon = icv; else delete l.icon;
       if (icbg.value === 'auto') delete l.iconBg; else l.iconBg = icbg.value;
       if (how.value === 'window') l.open = 'window'; else delete l.open;
@@ -2139,21 +2415,23 @@ function blockEditor(b) {
       fld('Height (px)', h('input', {type: 'number', min: 40, max: 3000, step: 8, value: hToPx(b.pos.h), oninput: e => b.pos.h = pxToH(+e.target.value || 100)}))),
     h('div', {class: 'hint msg-muted'}, 'Tip: in edit mode you can also drag a block by its header and resize it from the bottom-right corner.'),
     S.pages.length > 1 ? fld('Page', pageSel = h('select', {}, S.pages.map(pg => h('option', {value: pg.id, selected: pg === findBlock(b.id).page}, pg.name))), 'Moves this block to another page, placed in the first open spot.') : null,
-    ...(type.edit ? type.edit(b) : [])
+    ...(type.edit ? type.edit(b) : []),
+    fld('Block color', colorPick(b.color, v => { if (v) b.color = v; else delete b.color; }), 'Colors the top edge and title, and tints the block.')
   ];
   let saved = false;
   modal(type.label + ' settings', body, [
     h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
     h('button', {class: 'btn primary', onclick: () => { saved = true; closeModal(); localStorage.removeItem(LS.cache + 'feed:' + b.url);
+      { const was = JSON.parse(snapshot); if (b.type === 'quote' && (was.source !== b.source || was.quotes !== b.quotes)) forgetQuote(b); }
       const from = findBlock(b.id).page, to = pageSel ? S.pages.find(pg => pg.id === pageSel.value) : from;
       if (to && to !== from) { moveBlockToPage(b, from, to); toast(`Moved to ${to.name}`); } else resolveCollisions(from.blocks, b);
       commit(); }}, 'Apply')
-  ], {onClose: () => { if (!saved) Object.assign(b, JSON.parse(snapshot)); }});
+  ], {onClose: () => { if (saved) return; const o = JSON.parse(snapshot); for (const k of Object.keys(b)) if (!(k in o)) delete b[k]; Object.assign(b, o); render(); }});
 }
 function addBlockDialog() {
   modal('Add a block', h('div', {class: 'typegrid'}, ADDABLE.map(t => h('button', {class: 'typecard', onclick: () => {
     const b = Object.assign({id: uid(), type: t}, TYPES[t].make());
-    page().blocks.push(b); placeNew(page(), b, {search: 6, embed: 6, html: 4, feed: 4, events: 3, quote: 4, history: 4, spotify: 4}[t] || 3); closeModal(); if (!editing) editing = true; commit(); blockEditor(b);
+    page().blocks.push(b); placeNew(page(), b, {search: 6, embed: 6, html: 4, todo: 3, countdown: 2, feed: 4, events: 3, quote: 4, history: 4, spotify: 4}[t] || 3); closeModal(); if (!editing) editing = true; commit(); blockEditor(b);
   }}, h('b', {}, TYPES[t].label), h('span', {}, TYPES[t].desc)))), [], {wide: true});
 }
 
@@ -2168,10 +2446,22 @@ function settingsDialog() {
   const sw = h('div', {class: 'swatches'}, ACCENTS.map(c => h('button', {type: 'button', class: 'sw' + (st.accent === c ? ' on' : ''), style: {background: c}, title: c, onclick: e => {
     st.accent = c; $$('.sw', sw).forEach(x => x.classList.toggle('on', x === e.target)); custom.value = c; live(); }})));
   const custom = h('input', {type: 'color', value: st.accent, style: {width: '44px', height: '30px', padding: 0, border: 0, background: 'transparent', flex: 'none'}, oninput: e => { st.accent = e.target.value; live(); }});
-  const prev = h('div', {class: 'bgprev', style: {backgroundImage: st.bgImage ? `url("${st.bgImage}")` : ''}});
-  const setBg = (v) => { st.bgImage = v; prev.style.backgroundImage = v ? `url("${v}")` : ''; bgUrl.value = v.startsWith('data:') ? '' : v; live(); };
-  const bgUrl = h('input', {type: 'url', value: st.bgImage.startsWith('data:') ? '' : st.bgImage, placeholder: 'https://… image URL', onchange: e => setBg(safeUrl(e.target.value.trim()) || '')});
-  const bgFile = h('input', {type: 'file', accept: 'image/*', style: {display: 'none'}, onchange: async e => { const f = e.target.files[0]; if (f) setBg(await shrinkImage(f)); }});
+  /* one picture chooser per theme; the light one only shows when "different" is picked */
+  const picker = (get, put) => {
+    const prev = h('div', {class: 'bgprev'});
+    const url = h('input', {type: 'url', placeholder: 'https://… image URL', onchange: e => set(safeUrl(e.target.value.trim()) || '')});
+    const file = h('input', {type: 'file', accept: 'image/*', style: {display: 'none'}, onchange: async e => { const f = e.target.files[0]; if (f) set(await shrinkImage(f)); }});
+    const show = () => { const v = get() || ''; prev.style.backgroundImage = v ? `url("${v}")` : ''; url.value = v.startsWith('data:') ? '' : v; };
+    const set = v => { put(v); show(); live(); };
+    show();
+    return h('div', {style: {display: 'flex', flexDirection: 'column', gap: '10px'}}, prev,
+      h('div', {class: 'row'}, url, h('button', {type: 'button', class: 'btn', onclick: () => file.click()}, 'Upload…'), h('button', {type: 'button', class: 'btn', onclick: () => set('')}, 'None'), file));
+  };
+  const mainPic = fld('Background picture', picker(() => st.bgImage, v => { st.bgImage = v; }));
+  let lightKept = st.bgImageLight || '';
+  const lightPic = fld('Picture for the light theme', picker(() => st.bgImageLight, v => { st.bgImageLight = lightKept = v; }));
+  const showPics = () => { const two = st.bgImageLight != null; lightPic.style.display = two ? '' : 'none'; mainPic.firstChild.textContent = two ? 'Picture for the dark theme' : 'Background picture'; };
+  showPics();
   const relay = h('input', {type: 'text', value: st.relay, placeholder: 'e.g. https://your-func.azurewebsites.net/api/relay?url={url}', oninput: e => st.relay = e.target.value.trim()});
   const relayStatus = h('span', {class: 'msg-muted'});
   const dev = h('input', {type: 'text', value: deviceName()});
@@ -2191,6 +2481,17 @@ function settingsDialog() {
       fld('Open links in', h('select', {onchange: e => st.newTab = e.target.value === '1'}, h('option', {value: '0', selected: !st.newTab}, 'Same tab'), h('option', {value: '1', selected: st.newTab}, 'New tab'))),
       fld('Site icons', h('select', {onchange: e => st.favicons = e.target.value === '1'}, h('option', {value: '1', selected: st.favicons}, 'Show (from icon.horse, Google as backup)'), h('option', {value: '0', selected: !st.favicons}, 'Letters only (fully offline)')))),
 
+    h('div', {class: 'sect'}, 'Clock & date'),
+    h('div', {class: 'row'},
+      fld('Time', h('select', {onchange: e => { st.clock = e.target.value; live(); }}, [['auto', 'Automatic (browser language)'], ['12', '12-hour (3:05 PM)'], ['24', '24-hour (15:05)']].map(([v, l]) => h('option', {value: v, selected: (st.clock || 'auto') === v}, l)))),
+      fld('Date', h('select', {onchange: e => { st.dateStyle = e.target.value; live(); }}, Object.entries(DATE_STYLES).map(([v, f]) => h('option', {value: v, selected: (st.dateStyle || 'auto') === v}, f(new Date(), true) + ({auto: ' (automatic)', mdy: ' (month/day)', dmy: ' (day/month)'}[v] || '')))))),
+    h('label', {class: 'check'}, h('input', {type: 'checkbox', checked: !!st.clockSeconds, onchange: e => { st.clockSeconds = e.target.checked; live(); }}), h('span', {}, 'Show seconds')),
+
+    h('div', {class: 'sect'}, 'While the page is open'),
+    h('div', {class: 'row', style: {alignItems: 'flex-start'}},
+      fld('Auto-refresh weather and feeds', h('select', {onchange: e => st.refresh = +e.target.value}, [[0, 'Off'], [15, 'Every 15 minutes'], [30, 'Every 30 minutes'], [60, 'Every hour']].map(([v, l]) => h('option', {value: v, selected: (+st.refresh || 0) === v}, l))), 'Handy if you leave the page open all day.'),
+      fld('When the page opens', h('select', {onchange: e => st.focusSearch = e.target.value === '1'}, h('option', {value: '0', selected: !st.focusSearch}, 'Do nothing'), h('option', {value: '1', selected: !!st.focusSearch}, 'Put the cursor in the search box')), 'Press Esc to leave the box before using shortcuts like E. Some browsers keep the cursor in the address bar.')),
+
     h('div', {class: 'sect'}, 'Location'),
     h('label', {class: 'row', style: {justifyContent: 'flex-start', gap: '10px'}},
       h('input', {type: 'checkbox', checked: st.showLocation !== false, style: {flex: 'none', width: 'auto'}, onchange: e => {
@@ -2202,8 +2503,9 @@ function settingsDialog() {
     h('div', {class: 'hint msg-muted'}, 'Uses your browser’s location (it asks first) and looks up the town name with BigDataCloud (OpenStreetMap as backup). Turn it off and the page stops asking, and forgets the last location it saved in this browser.'),
 
     h('div', {class: 'sect'}, 'Background'),
-    prev,
-    h('div', {class: 'row'}, bgUrl, h('button', {type: 'button', class: 'btn', onclick: () => bgFile.click()}, 'Upload…'), h('button', {type: 'button', class: 'btn', onclick: () => setBg('')}, 'None'), bgFile),
+    fld('Light and dark themes', h('select', {onchange: e => { st.bgImageLight = e.target.value === '2' ? lightKept : null; showPics(); live(); }},
+      h('option', {value: '1', selected: st.bgImageLight == null}, 'Use the same picture'), h('option', {value: '2', selected: st.bgImageLight != null}, 'Use a different picture for each'))),
+    mainPic, lightPic,
     h('div', {class: 'hint msg-muted'}, 'Uploads are resized and stored inside the file, so they sync with it.'),
     h('div', {class: 'row'},
       fld('Dim', h('input', {type: 'range', min: 0, max: .9, step: .05, value: st.bgDim, oninput: e => { st.bgDim = +e.target.value; live(); }})),
@@ -2469,7 +2771,9 @@ function helpDialog() {
     h('div', {class: 'sect'}, 'Keyboard'),
     h('ul', {}, h('li', {}, k('/'), ' find a link · ', k('S'), ' search box · ', k('E'), ' edit layout · ', k('A'), ' add links'),
       h('li', {}, k('Ctrl+S'), ' save to file · ', k('Alt+1…9'), ' switch page · ', k('Tab'), ' in an empty search box cycles engines'),
-      h('li', {}, 'In the find box, ', k('Enter'), ' opens the first match.')),
+      h('li', {}, 'In the find box, ', k('Enter'), ' opens the first match.'),
+      h('li', {}, 'Give any link its own key: press ', k('E'), ', click the link and fill in “Shortcut key”.')),
+    allLinks().some(l => l.key) ? [h('div', {class: 'sect'}, 'Your link shortcuts'), h('ul', {}, allLinks().filter(l => l.key).sort((a, c) => a.key.localeCompare(c.key)).map(l => h('li', {}, k(l.key.toUpperCase()), ' ' + l.title)))] : null,
     h('div', {class: 'sect'}, 'Sync'),
     h('p', {}, 'Your layout lives inside this HTML file. In Edge or Chrome, link the file once per browser and changes are written straight back. OneDrive then syncs them to your other machines. Each browser also keeps unsaved changes until they are saved. If two machines change the file, you will be asked which version to keep.'),
     h('p', {}, 'Firefox and Safari can’t write files. Use ', h('b', {}, 'Download copy'), ' and replace the OneDrive file.'),
@@ -2511,6 +2815,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'e') { editing = !editing; render(); }
   else if (k === 'a') { e.preventDefault(); quickAdd(); }
   else if (e.key === '?') helpDialog();
+  else if (!editing && !e.repeat && /^[a-z0-9]$/.test(k)) { const l = allLinks().find(x => x.key === k); if (l) { e.preventDefault(); openLink(l); } }
 });
 document.addEventListener('paste', e => {
   if (modalOpen() || isTyping(document.activeElement)) return;
@@ -2534,7 +2839,10 @@ document.addEventListener('dragover', e => { if (e.target.closest?.('.t-links'))
 window.addEventListener('focus', checkForExternalChange);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForExternalChange(); });
 window.addEventListener('beforeunload', e => { if (dirty && !FSA) { e.preventDefault(); e.returnValue = ''; } });
-setInterval(tickClock, 5000);
+/* every 5 s, or on each second when seconds are shown */
+(function loop() { setTimeout(() => { tickClock(); loop(); }, S.settings.clockSeconds ? 1005 - Date.now() % 1000 : Math.min(5000, 60050 - Date.now() % 60000)); })();
+setInterval(autoRefresh, 30000);
+document.addEventListener('visibilitychange', autoRefresh);
 /* Regular autosave: every 30 s, and when the tab is hidden, write pending changes to the file */
 setInterval(() => { if (dirty && !conflict && S.settings.autosave) saveToFile({interactive: false}); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.hidden && dirty && !conflict && S.settings.autosave) saveToFile({interactive: false}); });
@@ -2564,6 +2872,7 @@ setTimeout(() => { if (!S.settings.favicons) return;
     if (l.icon) return; const u = safeUrl(l.url); if (u && /^https?:/.test(u)) { const hst = hostOf(u); if (hst.includes('.')) requestIcon(hst); } }))); }, 3000);
 (async () => {
   render();
+  if (S.settings.focusSearch) $('#board .search input')?.focus({preventScroll: true});   // render() keeps it there if it redraws
   await loadHandle(); updateSaveBtn();
   if (staleDraft) showBanner('This browser has unsaved changes from an older version of the file.', [
     h('button', {class: 'btn sm', onclick: () => { localStorage.removeItem(LS.draft); staleDraft = null; hideBanner(); }}, 'Discard'),

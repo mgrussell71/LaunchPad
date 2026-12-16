@@ -28,7 +28,12 @@ keeping it in OneDrive, Dropbox or Google Drive syncs your page to every compute
 |---|---|
 | Add a link | Paste a web address anywhere, press **A**, or drag a link/tab onto a block |
 | Find a link | Press **/** and type; **Enter** opens the first match |
-| Search | Press **S**; **Tab** in an empty box switches engines |
+| Search | Press **S**; **Tab** in an empty box switches engines. Type a web address (`github.com`) to go straight there |
+| Open a link with one key | **E** → click the link → **Shortcut key** |
+| Stop links moving by accident | **E** → a links block's settings → **Lock links in place** |
+| Color a block or a link | **E** → block settings → **Block color** / **Colors for single links** |
+| Clock, date, auto-refresh | ⚙ → **Clock & date** and **While the page is open** |
+| Different pictures for light and dark | ⚙ → **Background** |
 | Bring in your bookmarks | ⚙ → **Import exported bookmarks (.html)…** (works with any browser), or **Import bookmarks from Chrome or Edge…** to read them straight from the browser's files, which newer Chrome versions may lock away |
 | Rearrange | **E** → drag a block by its header, resize from the bottom-right corner |
 | More pages | **E** → **+ Page**; switch with **Alt+1…9** |
@@ -36,8 +41,8 @@ keeping it in OneDrive, Dropbox or Google Drive syncs your page to every compute
 
 ## Blocks
 Links (list or icon grid) · Search (any engines, `%s` = your query) · Notes (links become
-clickable; start a line with `-` for a bullet, **Tab** to nest it) · Upcoming events (birthdays, anniversaries, reminders; bulk import) · Quote of the
-day · On this day (Wikipedia) · Weather (Open-Meteo) · World clocks · RSS feed · Spotify player
+clickable; start a line with `-` for a bullet, **Tab** to nest it) · To-do list · Upcoming events (birthdays, anniversaries, reminders; bulk import) ·
+Countdown (days until a date or one of your events) · Quote of the day (from the web or your own list) · On this day (Wikipedia) · Weather (Open-Meteo) · World clocks · RSS feed · Spotify player
 (remembers your playlists) · Web widget (embed a page) · HTML widget (paste embed code, sandboxed).
 
 ### Importing many events at once
