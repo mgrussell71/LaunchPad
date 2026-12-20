@@ -201,6 +201,26 @@ body.editing .link{cursor:grab}
 .td input[type=text]{padding:1px 6px}
 .todo>input{flex:none}
 
+/* imagepad */
+.bb>.imgpad{flex:1}
+.imgpad{display:flex;flex-direction:column;min-height:0;gap:8px;outline:none;border-radius:var(--radius-sm)}
+.imgpad:focus-visible{box-shadow:0 0 0 2px var(--accent)}
+.imgpad.over{box-shadow:0 0 0 2px var(--accent)}
+.iplist{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));gap:10px;align-content:start;align-items:start}
+.iplist>.empty{grid-column:1/-1;padding:26px 10px}
+.ip{position:relative;min-width:0;border-radius:var(--radius-sm)}
+.ip.before{box-shadow:0 -3px 0 var(--accent)}
+.ip .pic{display:block;width:100%;padding:0;border:0;background:transparent;cursor:zoom-in;border-radius:var(--radius-sm)}
+.ip .pic img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:var(--radius-sm)}
+.ip .notes-view{min-height:0;padding:3px 2px}
+.ip textarea.notes{display:block;overflow:hidden}
+.ip .rm{position:absolute;top:5px;right:5px;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.72);color:#fff;cursor:pointer;opacity:0;font-size:15px;line-height:24px}
+.ip:hover .rm,.ip .rm:focus-visible{opacity:1}
+.ipbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ipbar .msg-muted{margin-left:auto;font-size:12px}
+.modal.pic{width:fit-content;min-width:min(340px,100%);max-width:100%}
+.modal.pic .big{display:block;max-width:100%;max-height:74vh;margin:0 auto;object-fit:contain}
+
 /* countdown */
 .bb>.cdn{flex:1}
 .cdn{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px}
@@ -769,6 +789,7 @@ function estimateH(b, w) {
     case 'history': px = 70 + (b.count || 6) * 50; break;
     case 'events': px = 52 + Math.min(Math.max((b.events || []).length, 2), 8) * 50; break;
     case 'todo': px = 104 + Math.min(Math.max((b.items || []).length, 5), 10) * 30; break;
+    case 'imagepad': px = 340; break;
     case 'countdown': px = 190 + (b.title ? 36 : 0); break;
     case 'clocks': px = 52 + ((b.zones || []).length || 2) * 48; break;
     case 'embed': px = (b.height || 320) + 64; break;
@@ -937,9 +958,11 @@ function findBlock(id) { for (const p of S.pages) for (const b of p.blocks) if (
 
 /* change tracking */
 const autosaveSoon = debounce(() => { if (S.settings.autosave) saveToFile({interactive: false}); }, 1500);
+let draftFull = false;   // the safety copy in browser storage didn't fit, so unsaved changes exist only in this tab
 function markDirty() {
   dirty = true;
-  try { localStorage.setItem(LS.draft, JSON.stringify({baseRev, config: S, at: Date.now()})); } catch (e) { toast('Browser storage is full — save to file now'); }
+  try { localStorage.setItem(LS.draft, JSON.stringify({baseRev, config: S, at: Date.now()})); draftFull = false; }
+  catch (e) { if (!draftFull || !fileHandle || !S.settings.autosave) toast('Browser storage is full — save to file now'); draftFull = true; }
   updateSaveBtn(); autosaveSoon();
   if (navigator.userActivation?.isActive) askWriteOnce();   // change made by a click or key press
 }
@@ -1405,6 +1428,13 @@ const TYPES = {
     edit: b => [fld('Finished tasks', h('select', {onchange: e => { if (e.target.value) b.doneAs = e.target.value; else delete b.doneAs; }},
       [['', 'Move to the bottom'], ['keep', 'Leave where they are'], ['hide', 'Hide']].map(([v, l]) => h('option', {value: v, selected: (b.doneAs || '') === v}, l))))]
   },
+  imagepad: {
+    label: 'Imagepad', desc: 'Pictures and screenshots with notes. Paste, drop or add them; click one to enlarge.',
+    make: () => ({title: 'Imagepad', items: [], cols: 1}),
+    render: b => imagePad(b),
+    edit: b => [fld('Pictures per row', h('select', {onchange: e => b.cols = +e.target.value}, [1, 2, 3, 4].map(n => h('option', {value: n, selected: (b.cols || 1) === n}, n))),
+      'Pictures are shrunk and stored inside this file, so each one makes the file bigger.')]
+  },
   countdown: {
     label: 'Countdown', desc: 'Days left until a date, in large type. Use your own date or one of your events.',
     make: () => ({title: '', event: '', name: '', date: '', yearly: false}),
@@ -1687,7 +1717,7 @@ const TYPES = {
   },
   unknown: { label: 'Unknown', render: b => h('div', {class: 'msg-muted'}, `Unknown block type “${b.type}”.`) }
 };
-const ADDABLE = ['links', 'search', 'notes', 'todo', 'events', 'countdown', 'quote', 'history', 'spotify', 'feed', 'weather', 'clocks', 'embed', 'html'];
+const ADDABLE = ['links', 'search', 'notes', 'imagepad', 'todo', 'events', 'countdown', 'quote', 'history', 'spotify', 'feed', 'weather', 'clocks', 'embed', 'html'];
 
 /* ---------- to-do list ---------- */
 const TASK_MIME = 'application/x-hp-task';
@@ -1738,6 +1768,109 @@ function todoList(b) {
     changed(); if (src !== b) redrawBody(src);
   });
   draw(); return box;
+}
+
+/* ---------- imagepad ---------- */
+/* items: {id, img?: 'data:image/…', text?} — a picture with an optional note, or a note on its own */
+const PIC_MIME = 'application/x-hp-pic';
+const imageFiles = dt => [...(dt?.files || [])].filter(f => f.type.startsWith('image/'));
+const sizeText = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+/* Shrink to at most 1600 px and about 300 KB; a file that is already small is kept as it is. */
+async function shrinkPic(file) {
+  const src = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
+  const iw = img.naturalWidth || 800, ih = img.naturalHeight || 600, plain = /^data:image\/(png|jpeg|webp|gif);/.test(src), LIMIT = 400000;
+  let out = '';
+  for (const [max, q] of [[1600, .85], [1600, .7], [1280, .7], [1024, .6]]) {
+    const k = Math.min(1, max / Math.max(iw, ih)), c = h('canvas', {width: Math.max(1, Math.round(iw * k)), height: Math.max(1, Math.round(ih * k))}), x = c.getContext('2d');
+    x.drawImage(img, 0, 0, c.width, c.height); out = c.toDataURL('image/webp', q);
+    if (!out.startsWith('data:image/webp')) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', q); }
+    if (out.length <= LIMIT) break;
+  }
+  return plain && Math.max(iw, ih) <= 1600 && src.length <= Math.max(out.length, 60000) ? src : out;
+}
+/* Browsers allow about 5 million characters of storage, shared by all the page's caches and the safety copy. */
+let bigOk = false;
+async function roomFor(n) {
+  if (bigOk) return true;
+  let used = JSON.stringify(S).length + n;
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== LS.draft) used += k.length + localStorage.getItem(k).length; } } catch {}
+  if (used < 5000000) return true;
+  return bigOk = await confirmModal('This page is getting large', 'With this picture, your page is too big for the browser’s safety copy of unsaved changes. Pictures still save into the file, but a change could be lost if the tab closes before it is saved. Saving and syncing also get slower.', 'Add it anyway');
+}
+async function addPics(b, files, afterId) {
+  let n = 0, bad = 0;
+  for (const f of files) {
+    let img; try { img = await shrinkPic(f); } catch { bad++; continue; }
+    if (!(await roomFor(img.length))) break;
+    const now = findBlock(b.id)?.block; if (!now) return;       // the block was deleted meanwhile
+    const it = {id: uid(), img}, k = now.items.findIndex(x => x.id === afterId);
+    k < 0 ? now.items.push(it) : now.items.splice(k + 1, 0, it); afterId = k < 0 ? null : it.id; n++;
+    markDirty(); redrawBody(now); $(`.ip[data-id="${it.id}"]`)?.scrollIntoView({block: 'nearest'});
+  }
+  if (bad) toast(bad > 1 ? `${bad} pictures couldn’t be read` : 'That picture couldn’t be read — try a PNG or JPEG', 4000);
+  else if (n) toast(n > 1 ? `${n} pictures added` : 'Picture added');
+}
+function showPic(b, it) {
+  const ext = /^data:image\/([a-z]+)/.exec(it.img)?.[1].replace('jpeg', 'jpg') || 'png';
+  modal(b.title || 'Picture', h('img', {class: 'big', src: it.img, alt: it.text || 'Picture'}), [
+    h('a', {class: 'btn', href: it.img, download: 'picture.' + ext, style: {textDecoration: 'none', color: 'inherit'}}, 'Save a copy'),
+    h('button', {class: 'btn primary', autofocus: true, onclick: closeModal}, 'Close')]).classList.add('pic');
+}
+function imagePad(b) {
+  b.items ||= [];
+  const list = h('div', {class: 'iplist'}), size = h('span', {class: 'msg-muted', title: 'Space the pictures take up in your file'});
+  list.style.setProperty('--cols', b.cols || 1);
+  const save = debounce(markDirty, 600);
+  const row = it => {
+    const el = h('div', {class: 'ip', 'data-id': it.id, draggable: 'true'});
+    const view = h('div', {class: 'notes-view', title: 'Click to edit'});
+    const ta = h('textarea', {class: 'notes', rows: 1, value: it.text || '', placeholder: 'Type here…', spellcheck: 'true', style: {display: 'none'},
+      oninput: () => { it.text = ta.value; grow(); save(); },
+      onkeydown: e => { if (e.key === 'Escape') ta.blur(); else notesKey(e, ta); },
+      onpaste: e => { const f = imageFiles(e.clipboardData); if (f.length && !e.clipboardData.getData('text')) { e.preventDefault(); addPics(b, f, it.id); } },
+      onblur: () => {
+        if (!it.img && !ta.value.trim()) { b.items = b.items.filter(x => x !== it); markDirty(); el.remove(); if (!b.items.length) draw(); return; }   // empty note: drop it
+        show(); }});
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+    const show = () => { notesInto(view, it.text || ''); const ph = $('.ph', view); if (ph) ph.textContent = 'Add a note…'; ta.style.display = 'none'; view.style.display = ''; el.draggable = true; };
+    const edit = () => { view.style.display = 'none'; ta.style.display = ''; el.draggable = false; ta.focus(); grow(); ta.setSelectionRange(ta.value.length, ta.value.length); };
+    view.addEventListener('click', e => { if (!e.target.closest('a') && !String(window.getSelection())) edit(); });
+    if (it.img) el.append(h('button', {class: 'pic', type: 'button', title: 'Click to enlarge', onclick: () => showPic(b, it)}, h('img', {src: /^data:image\//.test(it.img) ? it.img : '', alt: it.text || 'Picture', draggable: 'false'})));
+    show(); el.append(view, ta, h('button', {class: 'rm', type: 'button', title: it.img ? 'Delete picture' : 'Delete note', onclick: async () => {
+      if (!(await confirmModal(it.img ? 'Delete picture' : 'Delete note', it.img ? 'Delete this picture and its note?' : 'Delete this note?', 'Delete', true))) return;
+      b.items = b.items.filter(x => x.id !== it.id); markDirty(); draw(); }}, '×'));
+    el.addEventListener('dragstart', e => { e.dataTransfer.setData(PIC_MIME, JSON.stringify({block: b.id, id: it.id})); e.dataTransfer.effectAllowed = 'move'; });
+    el.addEventListener('dragover', e => { if (e.dataTransfer.types.includes(PIC_MIME)) el.classList.add('before'); });
+    el.addEventListener('dragleave', () => el.classList.remove('before'));
+    el.startEdit = edit; return el;
+  };
+  const draw = () => {
+    const top = list.scrollTop;
+    list.replaceChildren(...(b.items.length ? b.items.map(row) : [h('div', {class: 'empty'}, 'Paste a screenshot, drop a picture here, or use Add picture.')])); list.scrollTop = top;
+    const n = b.items.reduce((t, x) => t + (x.img || '').length, 0); size.textContent = n ? sizeText(n) : '';
+  };
+  const box = h('div', {class: 'imgpad', tabindex: '-1'}, list, h('div', {class: 'ipbar'},
+    h('button', {class: 'btn sm', type: 'button', onclick: () => { const i = h('input', {type: 'file', accept: 'image/*', multiple: true, onchange: () => addPics(b, imageFiles(i))}); i.click(); }}, 'Add picture'),
+    h('button', {class: 'btn sm', type: 'button', onclick: () => { const it = {id: uid(), text: ''}; b.items.push(it); draw(); const el = list.lastElementChild; el.startEdit(); el.scrollIntoView({block: 'nearest'}); }}, 'Add note'), size));
+  const ours = dt => dt.types.includes(PIC_MIME) || dt.types.includes('Files');
+  box.addEventListener('dragover', e => { if (ours(e.dataTransfer)) { e.preventDefault(); e.dataTransfer.dropEffect = e.dataTransfer.types.includes(PIC_MIME) ? 'move' : 'copy'; box.classList.add('over'); } });
+  box.addEventListener('dragleave', e => { if (!box.contains(e.relatedTarget)) box.classList.remove('over'); });
+  box.addEventListener('drop', e => {
+    box.classList.remove('over'); if (!ours(e.dataTransfer)) return; e.preventDefault();
+    const raw = e.dataTransfer.getData(PIC_MIME), beforeId = e.target.closest?.('.ip')?.dataset.id;
+    if (!raw) { const f = imageFiles(e.dataTransfer); if (f.length) addPics(b, f); else toast('Only pictures can be added here'); return; }
+    const {block, id} = JSON.parse(raw), src = findBlock(block)?.block, it = src?.items.find(x => x.id === id); if (!it || beforeId === id) { draw(); return; }
+    src.items = src.items.filter(x => x !== it);
+    const k = b.items.findIndex(x => x.id === beforeId); k < 0 ? b.items.push(it) : b.items.splice(k, 0, it);
+    markDirty(); draw(); if (src !== b) redrawBody(src);
+  });
+  draw(); return box;
+}
+/* Which imagepad gets a pasted picture: the one clicked last, else the one under the mouse, else the only one. */
+function pastePad() {
+  const el = document.activeElement?.closest('.imgpad') || $('.imgpad:hover') || ($$('.imgpad').length === 1 ? $('.imgpad') : null);
+  return el && findBlock(el.closest('.block').dataset.id).block;
 }
 const allEvents = () => S.pages.flatMap(p => p.blocks.filter(b => b.type === 'events').flatMap(b => (b.events || []).map(ev => ({b, ev}))));
 
@@ -2431,7 +2564,7 @@ function blockEditor(b) {
 function addBlockDialog() {
   modal('Add a block', h('div', {class: 'typegrid'}, ADDABLE.map(t => h('button', {class: 'typecard', onclick: () => {
     const b = Object.assign({id: uid(), type: t}, TYPES[t].make());
-    page().blocks.push(b); placeNew(page(), b, {search: 6, embed: 6, html: 4, todo: 3, countdown: 2, feed: 4, events: 3, quote: 4, history: 4, spotify: 4}[t] || 3); closeModal(); if (!editing) editing = true; commit(); blockEditor(b);
+    page().blocks.push(b); placeNew(page(), b, {search: 6, embed: 6, html: 4, todo: 3, imagepad: 4, countdown: 2, feed: 4, events: 3, quote: 4, history: 4, spotify: 4}[t] || 3); closeModal(); if (!editing) editing = true; commit(); blockEditor(b);
   }}, h('b', {}, TYPES[t].label), h('span', {}, TYPES[t].desc)))), [], {wide: true});
 }
 
@@ -2819,6 +2952,8 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('paste', e => {
   if (modalOpen() || isTyping(document.activeElement)) return;
+  const pics = imageFiles(e.clipboardData);
+  if (pics.length && $('.imgpad')) { e.preventDefault(); const b = pastePad(); if (b) addPics(b, pics); else toast('Click the Imagepad you want, then paste again'); return; }
   const urls = urlsFromText(e.clipboardData.getData('text'));
   if (urls.length) { e.preventDefault(); quickAdd(urls.join('\n')); }
 });
@@ -2830,15 +2965,17 @@ document.addEventListener('dragleave', e => { if (externalDrag(e) && --dragDepth
 document.addEventListener('dragover', e => { if (externalDrag(e)) e.preventDefault(); });
 document.addEventListener('drop', e => {
   dragDepth = 0; $('#dropzone').classList.remove('show'); $$('.drop-target').forEach(x => x.classList.remove('drop-target'));
-  if (!externalDrag(e)) return; e.preventDefault();
+  if (!externalDrag(e) || e.defaultPrevented) return; e.preventDefault();   // an imagepad may have taken it
   const got = linksFromDataTransfer(e.dataTransfer); if (got.length) quickAdd(got.map(g => g.url).join('\n'));
 });
+/* a picture dropped just outside an imagepad must not replace this page */
+document.addEventListener('dragover', e => { if ($('.imgpad') && e.dataTransfer.types.includes('Files') && !e.target.closest?.('.imgpad,input')) { e.preventDefault(); if (!externalDrag(e)) e.dataTransfer.dropEffect = 'none'; } });
 /* dropzone hidden while over a links block (block handles drop itself) */
-document.addEventListener('dragover', e => { if (e.target.closest?.('.t-links')) $('#dropzone').classList.remove('show'); else if (externalDrag(e) && dragDepth) $('#dropzone').classList.add('show'); });
+document.addEventListener('dragover', e => { if (e.target.closest?.('.t-links') || e.defaultPrevented && e.target.closest?.('.imgpad')) $('#dropzone').classList.remove('show'); else if (externalDrag(e) && dragDepth) $('#dropzone').classList.add('show'); });
 
 window.addEventListener('focus', checkForExternalChange);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForExternalChange(); });
-window.addEventListener('beforeunload', e => { if (dirty && !FSA) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (dirty && (!FSA || draftFull)) { e.preventDefault(); e.returnValue = ''; } });
 /* every 5 s, or on each second when seconds are shown */
 (function loop() { setTimeout(() => { tickClock(); loop(); }, S.settings.clockSeconds ? 1005 - Date.now() % 1000 : Math.min(5000, 60050 - Date.now() % 60000)); })();
 setInterval(autoRefresh, 30000);
