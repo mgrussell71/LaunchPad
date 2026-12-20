@@ -56,7 +56,7 @@ Use `YYYY-MM-DD` when you know the year (shows "turns 30" / "25th anniversary"),
 Types: `birthday`, `anniversary`, `holiday`, `reminder` (happens once), `other`.
 
 ## Updates
-LaunchPad checks this repository once a day. Whenever `LaunchPad.html` has changed on GitHub you'll
+LaunchPad checks this repository each time you open it (at most once every two minutes). Whenever `LaunchPad.html` has changed on GitHub you'll
 see a bar at the top: **See what's new → Update now**. Only the program is replaced — your links,
 notes, events, pages and settings stay exactly as they are, and a backup copy of your file is
 downloaded first (look in Downloads for `LaunchPad-backup-YYYY-MM-DD.html`; untick the backup box in ⚙ → *Updates* if you don't want it). The button at the top

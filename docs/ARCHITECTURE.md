@@ -72,4 +72,5 @@ saves pending edits, re-reads the user's file, downloads a backup, fetches
 settings* (with `code` set to the new SHA) and reloads. A page with no `code` stamp (fresh download)
 is offered the latest build once. On load, `normalize()` runs `MIGRATIONS` for any schema steps
 between the file's `version` and `SCHEMA`, then fills defaults. Unauthenticated GitHub API calls are
-limited to 60/hour per IP; the page checks at most once a day unless the user clicks Check now.
+limited to 60/hour per IP; the page checks each time it opens, at most once every two minutes per browser
+(`UPDATE_GAP`), unless the user clicks Check now.

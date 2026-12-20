@@ -2767,7 +2767,7 @@ function settingsDialog() {
     h('div', {class: 'sect'}, 'Updates'),
     updateSection(() => apply()),
     h('div', {class: 'row'},
-      fld('Automatic checks', h('select', {onchange: e => st.updates = e.target.value}, h('option', {value: 'notify', selected: st.updates !== 'off'}, 'Tell me when a new version is out'), h('option', {value: 'off', selected: st.updates === 'off'}, 'Don’t check for updates')))),
+      fld('Automatic checks', h('select', {onchange: e => st.updates = e.target.value}, h('option', {value: 'notify', selected: st.updates !== 'off'}, 'Check each time the page opens'), h('option', {value: 'off', selected: st.updates === 'off'}, 'Don’t check for updates')))),
 
     backupCheck(),
 
@@ -3052,17 +3052,19 @@ function updateSection(apply) {
   if (S.settings.updates === 'off') say.textContent = `You have ${buildLabel()}`; else look(false);
   return h('div', {class: 'upbox'}, h('div', {class: 'uphead'}, say, btn), more);
 }
+/* Runs each time the page opens, but not twice within two minutes in one browser: GitHub answers only 60 requests an hour per address. */
+const UPDATE_GAP = 120000;
 async function checkForUpdate({manual = false} = {}) {
   if (!manual) {
     if (S.settings.updates === 'off' || !navigator.onLine) return;
-    if (updateState() && Date.now() - (+localStorage.getItem('hp-update-check') || 0) < 864e5) return;
-    if (Date.now() - (+localStorage.getItem('hp-update-check') || 0) < 600000) return;   // just tried: don't keep asking if GitHub can't be reached
+    if (Date.now() - (+localStorage.getItem('hp-update-check') || 0) < UPDATE_GAP) return;
   }
   localStorage.setItem('hp-update-check', Date.now());
   try {
     const {latest, changes, unknownBase} = await findUpdate();
     if (!changes.length) { if (manual) toast(`You’re up to date (${buildLabel()})`); return; }
     if (!manual && localStorage.getItem('hp-update-skip') === latest.sha) return;
+    if (!manual && $('#banner').classList.contains('show')) return;   // never cover another message; the header button shows the update
     showBanner(`A LaunchPad update is available (${changes.length} change${changes.length === 1 ? '' : 's'}).`, [
       h('button', {class: 'btn sm', onclick: () => { localStorage.setItem('hp-update-skip', latest.sha); hideBanner(); }}, 'Skip this one'),
       h('button', {class: 'btn sm primary', onclick: () => updateDialog(latest, changes, unknownBase)}, 'See what’s new')]);
@@ -3218,7 +3220,7 @@ document.addEventListener('pointerdown', askWriteOnce, true);
 document.addEventListener('keydown', askWriteOnce, true);
 
 /* ---------- boot ---------- */
-setTimeout(() => checkForUpdate(), 8000);
+setTimeout(() => checkForUpdate(), 2000);
 renderFooter(); showUpdateState(); setTimeout(fillBuildNumber, 3000);
 refreshLocation(); setInterval(() => refreshLocation(), GEO_TTL);
 seedIcons(S); seedIcons(embedded); saveIconsLocal();
