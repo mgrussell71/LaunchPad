@@ -69,6 +69,9 @@ Every save stamps the file with a revision. If another computer saved a newer ve
 OneDrive etc.), LaunchPad notices when you return to the tab and offers to reload, or asks which
 version to keep if both changed. Each browser only needs to be linked to the file once.
 
+⚙ → **File & sync** lists every browser that has saved the file. Name each one in *This device’s name*
+so you can tell them apart. These names are stored in your file, so anyone you give a copy to can see them.
+
 ## Privacy
 Everything you enter stays in your file. To show live content, the page contacts these services
 directly from your browser: site icons (icon.horse, with Google favicons as a backup), weather

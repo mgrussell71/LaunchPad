@@ -201,6 +201,14 @@ body.editing .link{cursor:grab}
 .td input[type=text]{padding:1px 6px}
 .todo>input{flex:none}
 
+/* browsers using this file */
+.hosts{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--radius-sm);max-height:240px;overflow:auto}
+.host{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;overflow-wrap:anywhere}
+.host+.host{border-top:1px solid var(--border)}
+.host>div{min-width:0}
+.host .iconbtn{flex:none}
+.host .me{margin-left:8px;padding:0 6px;border:1px solid currentColor;border-radius:8px;font-size:11px;color:var(--accent-text,var(--accent))}
+
 /* differences between two versions */
 .dcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
 .dcol{min-width:0;border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px}
@@ -635,6 +643,7 @@ const PRISTINE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 const CFG_OPEN = '<script type="application/json" id="hp-config">';
 const CFG_CLOSE = '<\/script>';
 const LS = {
+  deviceId: 'hp-device-id',
   draft: 'hp-draft:' + location.pathname,
   page: 'hp-page:' + location.pathname,
   device: 'hp-device',
@@ -934,6 +943,7 @@ function normalize(cfg) {
   cfg.version = SCHEMA;
   cfg.meta = Object.assign({rev: 'initial', savedAt: null, savedBy: null}, cfg.meta);
   cfg.settings = Object.assign({}, DEFAULT_SETTINGS, cfg.settings);
+  if (!cfg.devices || typeof cfg.devices !== 'object' || Array.isArray(cfg.devices)) cfg.devices = {};
   if (!cfg.iconCache || typeof cfg.iconCache !== 'object') cfg.iconCache = {};
   if (!Array.isArray(cfg.pages) || !cfg.pages.length) cfg.pages = [{id: uid(), name: 'Home', blocks: []}];
   for (const p of cfg.pages) { p.id ||= uid(); p.blocks ||= []; for (const b of p.blocks) { b.id ||= uid(); if (b.type === 'links') b.items ||= []; } layoutMissing(p, cfg.settings.columns); }
@@ -944,6 +954,7 @@ const embedded = normalize(JSON.parse(document.getElementById('hp-config').textC
 let S = embedded;               // live state
 let baseRev = embedded.meta.rev; // rev of the file we loaded / last saved
 const forCompare = cfg => JSON.stringify({settings: cfg.settings, pages: cfg.pages});
+let baseDevices = Object.assign({}, embedded.devices);   // who had saved it up to then
 let baseText = forCompare(embedded);   // what that version held, to tell who changed what in a conflict
 let dirty = false, conflict = false, editing = false;
 let pageIdx = Math.max(0, Math.min(+localStorage.getItem(LS.page) || 0, S.pages.length - 1));
@@ -953,14 +964,39 @@ try {
   if (d && d.config) { if (d.baseRev === baseRev) { S = normalize(d.config); dirty = true; } else staleDraft = d; }
 } catch {}
 
-function deviceName() {
-  let n = localStorage.getItem(LS.device);
-  if (!n) {
-    const ua = navigator.userAgent; const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
-    const os = /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : 'Linux';
-    n = `${br} on ${os}`;
-  }
-  return n;
+/* Who is using this file. A page can't read the computer's name, so each browser makes itself a random ID
+   (kept in that browser only) and the user can name it. Every save writes this browser's entry into
+   cfg.devices = {id: {name, app, savedAt}}. Nothing is written just for opening the page: that would cause conflicts. */
+function appName() {
+  const ua = navigator.userAgent; const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  const os = /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : 'Linux';
+  return `${br} on ${os}`;
+}
+let tempId = '';
+function deviceId() {
+  let id = localStorage.getItem(LS.deviceId);
+  if (!id) { id = tempId ||= uid(); try { localStorage.setItem(LS.deviceId, id); } catch {} }
+  return id;
+}
+const ownName = () => { const n = localStorage.getItem(LS.device) || ''; return n === appName() ? '' : n; };   // '' = not named yet
+const deviceName = () => ownName() || appName();
+const shortId = id => 'ID ' + String(id).slice(0, 4).toUpperCase();
+const deviceLabel = (id, d) => d.name ? `${d.name} (${d.app})` : `${d.app}, ${shortId(id)}`;
+const forgotten = new Set();   // removed from the list during this visit
+/* the known browsers, newest entry of each, with this one stamped as saving now */
+function devicesAfterSave(disk, savedAt) {
+  const all = Object.assign({}, S.devices);
+  for (const [id, d] of Object.entries(disk || {})) if (d && !forgotten.has(id) && !(all[id]?.savedAt > d.savedAt)) all[id] = d;
+  all[deviceId()] = {name: ownName(), app: appName(), savedAt};
+  return all;
+}
+/* every browser that saved the file since the version this page started from: [[id, entry]] newest first */
+const savedSince = disk => Object.entries(disk.devices || {}).filter(([id, d]) => d?.savedAt && d.savedAt !== baseDevices[id]?.savedAt).sort((a, b) => b[1].savedAt.localeCompare(a[1].savedAt));
+/* the last saver, in words; a second tab of this browser shares its ID */
+function lastSaver(disk, fallback) {
+  const id = disk.meta?.savedId, d = disk.devices?.[id];
+  if (id && id === deviceId()) return 'another tab in this browser';
+  return d ? deviceLabel(id, d) : disk.meta?.savedBy || fallback;
 }
 const page = () => S.pages[pageIdx] || S.pages[0];
 function findBlock(id) { for (const p of S.pages) for (const b of p.blocks) if (b.id === id) return {page: p, block: b}; return null; }
@@ -1033,10 +1069,11 @@ async function saveToFile({interactive = true, force = false} = {}) {
     if (!disk) throw new Error("the linked file doesn't contain a config block");
     if (!force && disk.meta?.rev !== baseRev) { conflict = true; saving = false; updateSaveBtn(); if (interactive) showConflict(disk); return; }
     const rev = Date.now().toString(36) + '-' + uid().slice(0, 4);
-    S.meta = {rev, savedAt: new Date().toISOString(), savedBy: deviceName()};
+    S.meta = {rev, savedAt: new Date().toISOString(), savedBy: deviceName(), savedId: deviceId()};
+    S.devices = devicesAfterSave(disk.devices, S.meta.savedAt);
     S.iconCache = Object.assign({}, disk.iconCache || {}, S.iconCache || {}, ICONS);
     const wrote = forCompare(S), w = await fileHandle.createWritable(); await w.write(replaceConfigInText(text, S)); await w.close();
-    baseRev = rev; baseText = wrote; dirty = false; conflict = false; localStorage.removeItem(LS.draft);
+    baseRev = rev; baseText = wrote; baseDevices = Object.assign({}, S.devices); dirty = false; conflict = false; localStorage.removeItem(LS.draft);
     if (interactive) toast('Saved to ' + fileHandle.name);
   } catch (e) {
     if (e.name === 'NotFoundError') { fileHandle = null; try { await idb.del(HKEY); } catch {} relinkBanner(); }
@@ -1052,7 +1089,7 @@ async function firstLinkPrompt() {
   return ok ? !!(await linkFile()) : false;
 }
 function downloadCopy() {
-  const html = replaceConfigInText(PRISTINE, Object.assign({}, S, {iconCache: Object.assign({}, S.iconCache || {}, ICONS), meta: {rev: Date.now().toString(36), savedAt: new Date().toISOString(), savedBy: deviceName()}}));
+  const html = replaceConfigInText(PRISTINE, Object.assign({}, S, {iconCache: Object.assign({}, S.iconCache || {}, ICONS), meta: {rev: Date.now().toString(36), savedAt: new Date().toISOString(), savedBy: deviceName(), savedId: deviceId()}, devices: devicesAfterSave(null, new Date().toISOString())}));
   const a = h('a', {href: URL.createObjectURL(new Blob([html], {type: 'text/html'})), download: myFileName()});
   document.body.append(a); a.click(); a.remove();
   toast('Downloaded an updated copy — replace the file in OneDrive with it', 5000);
@@ -1126,13 +1163,19 @@ function conflictChanges(disk) {
 function showConflict(disk) {
   const when = disk.meta?.savedAt ? new Date(disk.meta.savedAt).toLocaleString() : 'recently';
   modal('Changed on another device', h('div', {},
-    h('p', {}, `The file was saved by `, h('b', {}, disk.meta?.savedBy || 'another browser'), ` (${when}) after this page loaded.`),
+    h('p', {}, `The file was saved by `, h('b', {}, lastSaver(disk, 'another browser')), ` (${when}) after this page loaded.`),
+    saversList(disk),
     conflictList(disk),
     h('p', {class: 'msg-muted'}, 'Keep yours to overwrite that version, or load theirs and drop the changes made here.')), [
     h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
     h('button', {class: 'btn', onclick: () => { localStorage.removeItem(LS.draft); location.reload(); }}, 'Load file version'),
     h('button', {class: 'btn primary', onclick: () => { closeModal(); saveToFile({interactive: true, force: true}); }}, 'Keep mine')
   ], {wide: true});
+}
+function saversList(disk) {
+  const l = savedSince(disk); if (l.length < 2) return null;
+  return h('div', {}, h('div', {class: 'lbl'}, 'Everyone who saved since then'), h('ul', {style: {margin: '4px 0 0', paddingLeft: '18px'}},
+    l.map(([id, d]) => h('li', {}, id === deviceId() ? 'Another tab in this browser' : deviceLabel(id, d), h('span', {class: 'msg-muted'}, ' · ' + new Date(d.savedAt).toLocaleString())))));
 }
 function conflictList(disk) {
   let d; try { d = conflictChanges(disk); } catch (e) { console.warn('Could not compare versions', e); return h('p', {class: 'msg-muted'}, 'The differences couldn’t be listed.'); }
@@ -1148,7 +1191,7 @@ async function checkForExternalChange() {
     if ((await fileHandle.queryPermission({mode: 'read'})) !== 'granted') return;
     const disk = readConfigFromText(await (await fileHandle.getFile()).text());
     if (disk && disk.meta?.rev !== baseRev) {
-      if (!dirty) showBanner(`Updated on ${disk.meta?.savedBy || 'another device'}.`, [h('button', {class: 'btn sm primary', onclick: () => location.reload()}, 'Reload')]);
+      if (!dirty) showBanner(`Updated by ${lastSaver(disk, 'another device')}.`, [h('button', {class: 'btn sm primary', onclick: () => location.reload()}, 'Reload')]);
       else { conflict = true; updateSaveBtn(); showBanner('This file was also changed on another device.', [h('button', {class: 'btn sm primary', onclick: () => showConflict(disk)}, 'Resolve')]); }
     }
   } catch {}
@@ -2680,7 +2723,18 @@ function settingsDialog() {
   showPics();
   const relay = h('input', {type: 'text', value: st.relay, placeholder: 'e.g. https://your-func.azurewebsites.net/api/relay?url={url}', oninput: e => st.relay = e.target.value.trim()});
   const relayStatus = h('span', {class: 'msg-muted'});
-  const dev = h('input', {type: 'text', value: deviceName()});
+  const dev = h('input', {type: 'text', value: ownName(), placeholder: 'e.g. this PC’s name', maxlength: 60});
+  const gone = new Set(), hosts = h('div', {class: 'hosts'});
+  const drawHosts = () => {
+    const me = deviceId(), known = Object.entries(S.devices || {}).filter(([id, d]) => d && !gone.has(id));
+    if (!known.some(([id]) => id === me)) known.push([me, {name: ownName(), app: appName()}]);
+    known.sort((a, b) => (b[0] === me) - (a[0] === me) || String(b[1].savedAt || '').localeCompare(a[1].savedAt || ''));
+    hosts.replaceChildren(...known.map(([id, d]) => { const name = id === me ? ownName() : d.name; return h('div', {class: 'host'},
+      h('div', {}, h('b', {}, name || 'Not named'), id === me ? h('span', {class: 'me'}, 'this browser') : null,
+        h('div', {class: 'msg-muted'}, `${d.app || 'Unknown browser'} · ${shortId(id)} · ` + (d.savedAt ? 'last saved ' + new Date(d.savedAt).toLocaleString() : 'hasn’t saved yet'))),
+      id === me ? null : iconBtn('x', 'Remove from this list', () => { gone.add(id); drawHosts(); })); }));
+  };
+  drawHosts();
   const linked = h('span', {class: 'msg-muted'}, FSA ? (fileHandle ? `Linked to ${fileHandle.name}` : 'Not linked in this browser') : 'This browser cannot write files — use Download copy');
 
   modal('Settings', [
@@ -2747,7 +2801,8 @@ function settingsDialog() {
       h('button', {type: 'button', class: 'btn', onclick: downloadCopy}, 'Download copy')),
     h('div', {class: 'row'},
       fld('Auto-save', h('select', {onchange: e => st.autosave = e.target.value === '1'}, h('option', {value: '1', selected: st.autosave}, 'On — save to file automatically'), h('option', {value: '0', selected: !st.autosave}, 'Off — save with Ctrl+S'))),
-      fld('This device’s name', dev, 'Shown when another device sees your changes.')),
+      fld('This device’s name', dev, `Pages can’t read the PC’s name, so type it once in each browser. ${appName()} is added for you.`)),
+    fld('Used on', hosts, 'Each browser is added the first time it saves this file. Removing one only clears it from the list; it comes back if it saves again.'),
 
     h('div', {class: 'sect'}, 'Updates'),
     h('div', {class: 'row'},
@@ -2764,7 +2819,8 @@ function settingsDialog() {
       h('button', {type: 'button', class: 'btn', onclick: () => { closeModal(); refreshIcons(); }}, 'Re-download site icons'))
   ], [
     h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
-    h('button', {class: 'btn primary', onclick: () => { applied = true; const n = dev.value.trim(); if (n) localStorage.setItem(LS.device, n); closeModal(); commit(); }}, 'Apply')
+    h('button', {class: 'btn primary', onclick: () => { applied = true; const n = dev.value.trim(); if (n) localStorage.setItem(LS.device, n); else localStorage.removeItem(LS.device);
+      for (const id of gone) { forgotten.add(id); delete S.devices[id]; } closeModal(); commit(); }}, 'Apply')
   ], {wide: true, onClose: () => { if (!applied) { const o = JSON.parse(snap); for (const k of Object.keys(S.settings)) if (!(k in o)) delete S.settings[k]; Object.assign(S.settings, o); applyTheme(); tickClock(); } }});
 }
 function shrinkImage(file, max = 2560, q = .82) {
@@ -2850,7 +2906,7 @@ async function importJson() {
   const f = await pickFile('.json,application/json'); if (!f) return;
   try { const cfg = normalize(JSON.parse(await f.text()));
     if (!(await confirmModal('Import settings', 'Replace all pages, blocks and settings with the imported ones?', 'Replace', true))) return;
-    S = cfg; pageIdx = 0; commit(); toast('Settings imported');
+    cfg.devices = S.devices; S = cfg; pageIdx = 0; commit(); toast('Settings imported');
   } catch (e) { toast('Not a valid settings file'); }
 }
 function clearCaches() { Object.keys(localStorage).filter(k => k.startsWith(LS.cache)).forEach(k => localStorage.removeItem(k)); toast('Caches cleared'); render(); }
