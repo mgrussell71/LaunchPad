@@ -665,7 +665,7 @@ const LS = {
   device: 'hp-device',
   cache: 'hp-cache:'
 };
-const DEFAULT_SETTINGS = {title:'Home',theme:'auto',accent:'#3b82f6',bgImage:'',bgDim:.35,bgBlur:0,columns:4,favicons:true,relay:'',newTab:false,autosave:true,greeting:true,updates:'notify',showLocation:true,glass:0,
+const DEFAULT_SETTINGS = {title:'Home',theme:'auto',accent:'#3b82f6',bgImage:'',bgDim:.35,bgBlur:0,columns:4,favicons:true,relay:'',newTab:false,autosave:true,greeting:true,updates:'notify',backup:true,showLocation:true,glass:0,
   bgImageLight:null,          // null = same picture in light and dark; '' = none in light; otherwise the light theme's picture
   refresh:0,                  // minutes between weather/feed refreshes while the page stays open; 0 = off
   clock:'auto',clockSeconds:false,dateStyle:'auto',focusSearch:false};
@@ -1112,7 +1112,7 @@ function downloadCopy() {
 }
 /* ---------- what changed between two versions ---------- */
 const SETTING_NAMES = {title: 'Page title', theme: 'Theme', accent: 'Accent color', bgImage: 'Background picture', bgImageLight: 'Picture for the light theme', bgDim: 'Background dim', bgBlur: 'Background blur', columns: 'Columns',
-  favicons: 'Site icons', relay: 'Relay', newTab: 'Open links in a new tab', autosave: 'Auto-save', greeting: 'Greeting', header: 'Header', updates: 'Updates', showLocation: 'Location', glass: 'Blocks see-through', refresh: 'Auto-refresh',
+  favicons: 'Site icons', relay: 'Relay', newTab: 'Open links in a new tab', autosave: 'Auto-save', greeting: 'Greeting', header: 'Header', updates: 'Updates', backup: 'Backup when updating', showLocation: 'Location', glass: 'Blocks see-through', refresh: 'Auto-refresh',
   clock: 'Clock', clockSeconds: 'Clock seconds', dateStyle: 'Date style', focusSearch: 'Cursor in the search box'};
 const shortText = (v, n = 70) => { v = String(v).replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n - 1) + '…' : v; };
 const sameVal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -2762,6 +2762,8 @@ function settingsDialog() {
     h('div', {class: 'row'},
       fld('Automatic checks', h('select', {onchange: e => st.updates = e.target.value}, h('option', {value: 'notify', selected: st.updates !== 'off'}, 'Tell me when a new version is out'), h('option', {value: 'off', selected: st.updates === 'off'}, 'Don’t check for updates')))),
 
+    backupCheck(),
+
     h('div', {class: 'sect'}, 'Appearance'),
     h('div', {class: 'row'},
       fld('Theme', h('select', {onchange: e => { st.theme = e.target.value; live(); }}, ['auto', 'dark', 'light'].map(v => h('option', {value: v, selected: st.theme === v}, v === 'auto' ? 'Match system' : v[0].toUpperCase() + v.slice(1))))),
@@ -3019,6 +3021,9 @@ const changeList = changes => h('ul', {style: {margin: 0, paddingLeft: '20px', m
     c.msg.includes('\n') ? h('div', {class: 'msg-muted', style: {whiteSpace: 'pre-wrap'}}, c.msg.split('\n').slice(1).join('\n').trim()) : null)));
 /* Top of Settings: checks when Settings opens (unless checks are off) and shows the answer there, without closing it.
    apply() keeps the settings changed so far, because installing an update reloads the page. */
+/* onset runs after a click; Settings needs none, because Apply saves */
+const backupCheck = onset => h('label', {class: 'check'}, h('input', {type: 'checkbox', class: 'bkup', checked: S.settings.backup !== false, onchange: e => { S.settings.backup = e.target.checked; onset?.(); }}),
+  h('span', {}, 'Download a backup copy of my file before updating'));
 function updateSection(apply) {
   const say = h('div', {class: 'upsay', role: 'status'}), more = h('div', {class: 'upmore'});
   const btn = h('button', {type: 'button', class: 'btn', onclick: () => look(true)}, 'Check now');
@@ -3027,7 +3032,7 @@ function updateSection(apply) {
     if (!changes.length) { say.replaceChildren(h('b', {}, 'Up to date'), ` · ${buildLabel()}`); return; }
     say.replaceChildren(h('b', {}, 'Update available'), ` · you have ${buildLabel()}` + (unknownBase ? '' : `, ${changes.length} change${changes.length === 1 ? '' : 's'} since`));
     more.append(h('details', {}, h('summary', {}, unknownBase ? 'Recent changes' : 'What’s new'), changeList(changes)),
-      h('div', {class: 'msg-muted'}, 'Only the program is replaced; your links, notes, events and settings are kept. A backup copy of your file is downloaded first.'),
+      h('div', {class: 'msg-muted'}, 'Only the program is replaced; your links, notes, events and settings are kept.'),
       h('div', {}, h('button', {type: 'button', class: 'btn primary', onclick: () => { apply(); applyUpdate(latest); }}, 'Update now')));
   };
   const look = async fresh => {
@@ -3059,7 +3064,7 @@ async function checkForUpdate({manual = false} = {}) {
 }
 function updateDialog(latest, changes, unknownBase) {
   modal('Update LaunchPad', [
-    h('p', {style: {margin: 0}}, 'Your links, notes, events, pages and settings stay exactly as they are — only the program part of the file is replaced. A backup copy of your current file is downloaded first.'),
+    h('p', {style: {margin: 0}}, 'Your links, notes, events, pages and settings stay exactly as they are — only the program part of the file is replaced.'), backupCheck(markDirty),
     h('div', {class: 'sect'}, unknownBase ? 'Recent changes' : 'What’s new'), changeList(changes),
     h('p', {class: 'msg-muted', style: {margin: 0}}, `You have ${buildLabel()}. `, h('a', {href: UPDATE_REPO + '/commits/' + GH_BRANCH, target: '_blank', rel: 'noopener'}, 'Full history on GitHub'))
   ], [h('button', {class: 'btn', onclick: closeModal}, 'Not now'), h('button', {class: 'btn primary', onclick: () => { closeModal(); applyUpdate(latest); }}, 'Update now')], {wide: true});
@@ -3078,7 +3083,7 @@ async function applyUpdate(latest) {
   const cfg = readConfigFromText(cfgSource);
   if (!cfg) { toast('Update stopped: your settings could not be read.', 6000); return; }
   // 2. Backup, then splice: new code + your settings (only the "code" stamp is updated)
-  downloadText(cfgSource, `LaunchPad-backup-${isoDay(new Date())}.html`);
+  if (S.settings.backup !== false) downloadText(cfgSource, `LaunchPad-backup-${isoDay(new Date())}.html`);
   cfg.code = {commit: latest.sha, date: latest.date};
   try { const n = await fetchBuildNumber(latest.sha); if (n) cfg.code.build = n; } catch {}
   const updated = replaceConfigInText(html, cfg);

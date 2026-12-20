@@ -59,7 +59,7 @@ Types: `birthday`, `anniversary`, `holiday`, `reminder` (happens once), `other`.
 LaunchPad checks this repository once a day. Whenever `LaunchPad.html` has changed on GitHub you'll
 see a bar at the top: **See what's new → Update now**. Only the program is replaced — your links,
 notes, events, pages and settings stay exactly as they are, and a backup copy of your file is
-downloaded first (look in Downloads for `LaunchPad-backup-YYYY-MM-DD.html`). The button at the top
+downloaded first (look in Downloads for `LaunchPad-backup-YYYY-MM-DD.html`; untick the backup box in ⚙ → *Updates* if you don't want it). The button at the top
 is green when you're up to date and yellow when there's an update; click it anytime. Opening ⚙ also
 checks, and says at the top whether you're up to date. **Check now** checks again; you can turn the
 automatic checks off there.
