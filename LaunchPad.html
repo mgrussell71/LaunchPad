@@ -375,6 +375,7 @@ textarea.f{resize:vertical;min-height:90px;font-family:var(--mono);font-size:12.
 .fld .hint{font-size:12px;color:var(--faint)}
 .row{display:flex;gap:10px;align-items:center}
 .row>*{flex:1}
+.row:has(>.fld){align-items:flex-start}   /* labels and boxes line up even when only one has a hint */
 .row>.btn,.row>.iconbtn{flex:none}
 .sect{font:600 12px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--accent-text,var(--accent));margin-top:6px;padding-top:12px;border-top:1px solid var(--border)}
 .sect:first-child{border-top:0;padding-top:0;margin-top:0}
@@ -2723,13 +2724,13 @@ function settingsDialog() {
   showPics();
   const relay = h('input', {type: 'text', value: st.relay, placeholder: 'e.g. https://your-func.azurewebsites.net/api/relay?url={url}', oninput: e => st.relay = e.target.value.trim()});
   const relayStatus = h('span', {class: 'msg-muted'});
-  const dev = h('input', {type: 'text', value: ownName(), placeholder: 'e.g. this PC’s name', maxlength: 60});
+  const dev = h('input', {type: 'text', value: ownName(), placeholder: 'e.g. this PC’s name', maxlength: 60, oninput: () => drawHosts()});
   const gone = new Set(), hosts = h('div', {class: 'hosts'});
   const drawHosts = () => {
     const me = deviceId(), known = Object.entries(S.devices || {}).filter(([id, d]) => d && !gone.has(id));
     if (!known.some(([id]) => id === me)) known.push([me, {name: ownName(), app: appName()}]);
     known.sort((a, b) => (b[0] === me) - (a[0] === me) || String(b[1].savedAt || '').localeCompare(a[1].savedAt || ''));
-    hosts.replaceChildren(...known.map(([id, d]) => { const name = id === me ? ownName() : d.name; return h('div', {class: 'host'},
+    hosts.replaceChildren(...known.map(([id, d]) => { const typed = dev.value.trim(), name = id === me ? (typed === appName() ? '' : typed) : d.name; return h('div', {class: 'host'},
       h('div', {}, h('b', {}, name || 'Not named'), id === me ? h('span', {class: 'me'}, 'this browser') : null,
         h('div', {class: 'msg-muted'}, `${d.app || 'Unknown browser'} · ${shortId(id)} · ` + (d.savedAt ? 'last saved ' + new Date(d.savedAt).toLocaleString() : 'hasn’t saved yet'))),
       id === me ? null : iconBtn('x', 'Remove from this list', () => { gone.add(id); drawHosts(); })); }));
