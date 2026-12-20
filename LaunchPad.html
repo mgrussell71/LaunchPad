@@ -90,6 +90,11 @@ body.hdr-clock #greet .g2{display:flex}
 .iconbtn:hover{background:var(--hover);color:var(--fg)}
 .iconbtn.on{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--fg)}
 .iconbtn svg,.btn svg{width:18px;height:18px}
+#updbtn{flex:none;height:34px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--input);color:var(--fg);cursor:pointer;font-size:12.5px;white-space:nowrap}
+#updbtn.ok{background:#15803d;border-color:#15803d;color:#fff}
+#updbtn.new{background:#facc15;border-color:#ca8a04;color:#1c1917;font-weight:600}
+#updbtn:hover{filter:brightness(1.08)}
+#updbtn:disabled{cursor:default}
 #savebtn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--input);cursor:pointer;font-size:12.5px;color:var(--muted)}
 #savebtn .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
 #savebtn.dirty{color:var(--fg);border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
@@ -200,6 +205,15 @@ body.editing .link{cursor:grab}
 .td.before{box-shadow:inset 0 2px 0 var(--accent)}
 .td input[type=text]{padding:1px 6px}
 .todo>input{flex:none}
+
+/* updates, in settings */
+.upbox{display:flex;flex-direction:column;gap:10px}
+.uphead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.upsay{min-width:0;overflow-wrap:anywhere}
+.uphead .btn{flex:none}
+.upmore{display:flex;flex-direction:column;gap:10px}
+.upmore:empty{display:none}
+.upmore ul{margin-top:8px!important}
 
 /* browsers using this file */
 .hosts{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--radius-sm);max-height:240px;overflow:auto}
@@ -418,6 +432,7 @@ textarea.f{resize:vertical;min-height:90px;font-family:var(--mono);font-size:12.
   <button class="addblock" id="btn-addblock" title="Add a block">+ Block</button>
   <button class="iconbtn" id="btn-edit" title="Edit layout (E)"></button>
   <button class="iconbtn" id="btn-theme" title="Theme: auto / dark / light"></button>
+  <button id="updbtn" type="button">Check for updates</button>
   <button id="savebtn" title=""><span class="dot"></span><span class="txt">Saved</span></button>
   <button class="iconbtn" id="btn-settings" title="Settings"></button>
   <button class="iconbtn" id="btn-help" title="Help and shortcuts (?)"></button>
@@ -1202,7 +1217,7 @@ function updateSaveBtn() {
   b.classList.toggle('dirty', dirty); b.classList.toggle('conflict', conflict);
   if (saving) { t.textContent = 'Saving…'; return; }
   if (conflict) { t.textContent = 'Conflict'; b.title = 'Click to resolve'; return; }
-  if (!dirty) { t.textContent = fileHandle ? 'Saved' : 'Up to date'; b.title = fileHandle ? `Linked to ${fileHandle.name}` : 'No unsaved changes'; return; }
+  if (!dirty) { t.textContent = fileHandle ? 'Saved' : 'No changes'; b.title = fileHandle ? `Linked to ${fileHandle.name}` : 'No unsaved changes'; return; }
   t.textContent = FSA ? (fileHandle ? (S.settings.autosave ? 'Unsaved' : 'Save') : 'Save…') : 'Download';
   b.title = FSA ? 'Changes are kept in this browser until saved to the file (Ctrl+S)' : 'This browser cannot write files — download an updated copy (Ctrl+S)';
 }
@@ -2738,7 +2753,15 @@ function settingsDialog() {
   drawHosts();
   const linked = h('span', {class: 'msg-muted'}, FSA ? (fileHandle ? `Linked to ${fileHandle.name}` : 'Not linked in this browser') : 'This browser cannot write files — use Download copy');
 
+  const apply = () => { applied = true; const n = dev.value.trim(); if (n) localStorage.setItem(LS.device, n); else localStorage.removeItem(LS.device);
+      for (const id of gone) { forgotten.add(id); delete S.devices[id]; } closeModal(); commit(); };
+
   modal('Settings', [
+    h('div', {class: 'sect'}, 'Updates'),
+    updateSection(() => apply()),
+    h('div', {class: 'row'},
+      fld('Automatic checks', h('select', {onchange: e => st.updates = e.target.value}, h('option', {value: 'notify', selected: st.updates !== 'off'}, 'Tell me when a new version is out'), h('option', {value: 'off', selected: st.updates === 'off'}, 'Don’t check for updates')))),
+
     h('div', {class: 'sect'}, 'Appearance'),
     h('div', {class: 'row'},
       fld('Theme', h('select', {onchange: e => { st.theme = e.target.value; live(); }}, ['auto', 'dark', 'light'].map(v => h('option', {value: v, selected: st.theme === v}, v === 'auto' ? 'Match system' : v[0].toUpperCase() + v.slice(1))))),
@@ -2805,11 +2828,6 @@ function settingsDialog() {
       fld('This device’s name', dev, `Pages can’t read the PC’s name, so type it once in each browser. ${appName()} is added for you.`)),
     fld('Used on', hosts, 'Each browser is added the first time it saves this file. Removing one only clears it from the list; it comes back if it saves again.'),
 
-    h('div', {class: 'sect'}, 'Updates'),
-    h('div', {class: 'row'},
-      fld(`Updates · ${buildLabel()}`, h('select', {onchange: e => st.updates = e.target.value}, h('option', {value: 'notify', selected: st.updates !== 'off'}, 'Tell me when a new version is out'), h('option', {value: 'off', selected: st.updates === 'off'}, 'Don’t check for updates'))),
-      h('button', {type: 'button', class: 'btn', style: {alignSelf: 'flex-end'}, onclick: () => { closeModal(); checkForUpdate({manual: true}); }}, 'Check now')),
-    h('div', {class: 'hint msg-muted'}, 'Updates replace only the program; your links, notes, events and settings are kept.'),
     h('div', {class: 'sect'}, 'Import / export'),
     h('div', {class: 'row', style: {flexWrap: 'wrap', justifyContent: 'flex-start'}},
       h('button', {type: 'button', class: 'btn', onclick: () => { closeModal(); importExportedBookmarks(); }}, 'Import exported bookmarks (.html)…'),
@@ -2820,8 +2838,7 @@ function settingsDialog() {
       h('button', {type: 'button', class: 'btn', onclick: () => { closeModal(); refreshIcons(); }}, 'Re-download site icons'))
   ], [
     h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
-    h('button', {class: 'btn primary', onclick: () => { applied = true; const n = dev.value.trim(); if (n) localStorage.setItem(LS.device, n); else localStorage.removeItem(LS.device);
-      for (const id of gone) { forgotten.add(id); delete S.devices[id]; } closeModal(); commit(); }}, 'Apply')
+    h('button', {class: 'btn primary', onclick: apply}, 'Apply')
   ], {wide: true, onClose: () => { if (!applied) { const o = JSON.parse(snap); for (const k of Object.keys(S.settings)) if (!(k in o)) delete S.settings[k]; Object.assign(S.settings, o); applyTheme(); tickClock(); } }});
 }
 function shrinkImage(file, max = 2560, q = .82) {
@@ -2945,13 +2962,13 @@ function renderFooter() {
   const f = $('#foot'); if (!f) return;
   f.innerHTML = '';
   const pill = h('span', {class: 'pill'}); f.append(pill);
-  pill.append('LaunchPad ', h('a', {href: '#', title: 'Check for updates', onclick: e => { e.preventDefault(); checkForUpdate({manual: true}); }}, versionLabel()),
+  pill.append('LaunchPad ', h('a', {href: '#', title: 'Check for updates', onclick: e => { e.preventDefault(); updateClick(); }}, versionLabel()),
     h('span', {class: 'sep'}, '·'), 'by ' + APP_AUTHOR,
     h('span', {class: 'sep'}, '·'), h('a', {href: UPDATE_REPO, target: '_blank', rel: 'noopener'}, 'github.com/' + GH_REPO));
 }
 async function fillBuildNumber() {
   const c = S.code; if (!c || !c.commit || c.build || localStorage.getItem('hp-build-' + c.commit)) return;
-  try { const n = await fetchBuildNumber(c.commit); if (n) { localStorage.setItem('hp-build-' + c.commit, n); renderFooter(); } } catch {}
+  try { const n = await fetchBuildNumber(c.commit); if (n) { localStorage.setItem('hp-build-' + c.commit, n); renderFooter(); showUpdateState(); } } catch {}
 }
 async function fetchCommits() {
   const r = await fetch(`https://api.github.com/repos/${GH_REPO}/commits?path=${GH_FILE}&sha=${GH_BRANCH}&per_page=30`,
@@ -2969,32 +2986,81 @@ async function fetchRelease(sha) {
   if (!html.includes(CFG_OPEN) || !readConfigFromText(html)) throw new Error('the download did not look like a LaunchPad file');
   return html;
 }
+let lastLook = null;   // {at, found}: reopening Settings within 10 minutes doesn't ask GitHub again
+/* {latest, changes, unknownBase}; changes is empty when this copy is the newest version */
+async function findUpdate() {
+  const commits = await fetchCommits(), latest = commits[0], i = commits.findIndex(c => c.sha === currentCommit());
+  const found = {latest, changes: i < 0 ? commits.slice(0, 10) : commits.slice(0, i), unknownBase: i < 0};
+  lastLook = {at: Date.now(), found};
+  localStorage.setItem('hp-update-check', Date.now());
+  localStorage.setItem('hp-update-state', JSON.stringify({about: currentCommit(), latest: latest.sha}));
+  showUpdateState(); return found;
+}
+/* Header button: green = up to date, yellow = update available, plain = not known (checks off, offline, or not checked yet).
+   An answer counts only for the version it was asked about: another computer may have updated the file since. */
+function updateState() {
+  let k = null; try { k = JSON.parse(localStorage.getItem('hp-update-state')); } catch {}
+  return !k || k.about !== currentCommit() ? '' : k.latest === k.about ? 'ok' : 'new';
+}
+let updBusy = false;
+function showUpdateState() {
+  const b = $('#updbtn'), st = updateState();
+  b.className = st; b.disabled = updBusy;
+  b.textContent = updBusy ? 'Checking…' : st === 'ok' ? 'Up to date' : st === 'new' ? 'Update available' : 'Check for updates';
+  b.title = `You have ${buildLabel()}. ` + (st === 'new' ? 'Click to see what’s new' : 'Click to check for updates');
+}
+async function updateClick() {
+  updBusy = true; showUpdateState();
+  try { await checkForUpdate({manual: true}); } finally { updBusy = false; showUpdateState(); }
+}
+const changeList = changes => h('ul', {style: {margin: 0, paddingLeft: '20px', maxHeight: '40vh', overflow: 'auto'}},
+  changes.map(c => h('li', {style: {marginBottom: '6px'}}, h('b', {}, c.msg.split('\n')[0]), ' ',
+    h('span', {class: 'msg-muted'}, new Date(c.date).toLocaleDateString()),
+    c.msg.includes('\n') ? h('div', {class: 'msg-muted', style: {whiteSpace: 'pre-wrap'}}, c.msg.split('\n').slice(1).join('\n').trim()) : null)));
+/* Top of Settings: checks when Settings opens (unless checks are off) and shows the answer there, without closing it.
+   apply() keeps the settings changed so far, because installing an update reloads the page. */
+function updateSection(apply) {
+  const say = h('div', {class: 'upsay', role: 'status'}), more = h('div', {class: 'upmore'});
+  const btn = h('button', {type: 'button', class: 'btn', onclick: () => look(true)}, 'Check now');
+  const show = ({latest, changes, unknownBase}) => {
+    more.replaceChildren();
+    if (!changes.length) { say.replaceChildren(h('b', {}, 'Up to date'), ` · ${buildLabel()}`); return; }
+    say.replaceChildren(h('b', {}, 'Update available'), ` · you have ${buildLabel()}` + (unknownBase ? '' : `, ${changes.length} change${changes.length === 1 ? '' : 's'} since`));
+    more.append(h('details', {}, h('summary', {}, unknownBase ? 'Recent changes' : 'What’s new'), changeList(changes)),
+      h('div', {class: 'msg-muted'}, 'Only the program is replaced; your links, notes, events and settings are kept. A backup copy of your file is downloaded first.'),
+      h('div', {}, h('button', {type: 'button', class: 'btn primary', onclick: () => { apply(); applyUpdate(latest); }}, 'Update now')));
+  };
+  const look = async fresh => {
+    if (!fresh && lastLook && Date.now() - lastLook.at < 600000) { show(lastLook.found); return; }
+    say.textContent = 'Checking for updates…'; btn.disabled = true;
+    try { show(await findUpdate()); }
+    catch (e) { more.replaceChildren(); say.textContent = `Couldn’t check for updates: ${navigator.onLine ? e.message : 'you’re offline'} · ${buildLabel()}`; }
+    btn.disabled = false;
+  };
+  if (S.settings.updates === 'off') say.textContent = `You have ${buildLabel()}`; else look(false);
+  return h('div', {class: 'upbox'}, h('div', {class: 'uphead'}, say, btn), more);
+}
 async function checkForUpdate({manual = false} = {}) {
   if (!manual) {
     if (S.settings.updates === 'off' || !navigator.onLine) return;
-    if (Date.now() - (+localStorage.getItem('hp-update-check') || 0) < 864e5) return;
+    if (updateState() && Date.now() - (+localStorage.getItem('hp-update-check') || 0) < 864e5) return;
+    if (Date.now() - (+localStorage.getItem('hp-update-check') || 0) < 600000) return;   // just tried: don't keep asking if GitHub can't be reached
   }
   localStorage.setItem('hp-update-check', Date.now());
   try {
-    const commits = await fetchCommits(), latest = commits[0];
-    if (latest.sha === currentCommit()) { if (manual) toast(`You’re up to date (${buildLabel()})`); return; }
+    const {latest, changes, unknownBase} = await findUpdate();
+    if (!changes.length) { if (manual) toast(`You’re up to date (${buildLabel()})`); return; }
     if (!manual && localStorage.getItem('hp-update-skip') === latest.sha) return;
-    const i = commits.findIndex(c => c.sha === currentCommit());
-    const changes = i < 0 ? commits.slice(0, 10) : commits.slice(0, i);
     showBanner(`A LaunchPad update is available (${changes.length} change${changes.length === 1 ? '' : 's'}).`, [
       h('button', {class: 'btn sm', onclick: () => { localStorage.setItem('hp-update-skip', latest.sha); hideBanner(); }}, 'Skip this one'),
-      h('button', {class: 'btn sm primary', onclick: () => updateDialog(latest, changes, i < 0)}, 'See what’s new')]);
-    if (manual) updateDialog(latest, changes, i < 0);
+      h('button', {class: 'btn sm primary', onclick: () => updateDialog(latest, changes, unknownBase)}, 'See what’s new')]);
+    if (manual) updateDialog(latest, changes, unknownBase);
   } catch (e) { if (manual) toast('Couldn’t check for updates: ' + e.message, 5000); }
 }
 function updateDialog(latest, changes, unknownBase) {
-  const list = h('ul', {style: {margin: 0, paddingLeft: '20px', maxHeight: '40vh', overflow: 'auto'}},
-    changes.map(c => h('li', {style: {marginBottom: '6px'}}, h('b', {}, c.msg.split('\n')[0]), ' ',
-      h('span', {class: 'msg-muted'}, new Date(c.date).toLocaleDateString()),
-      c.msg.includes('\n') ? h('div', {class: 'msg-muted', style: {whiteSpace: 'pre-wrap'}}, c.msg.split('\n').slice(1).join('\n').trim()) : null)));
   modal('Update LaunchPad', [
     h('p', {style: {margin: 0}}, 'Your links, notes, events, pages and settings stay exactly as they are — only the program part of the file is replaced. A backup copy of your current file is downloaded first.'),
-    h('div', {class: 'sect'}, unknownBase ? 'Recent changes' : 'What’s new'), list,
+    h('div', {class: 'sect'}, unknownBase ? 'Recent changes' : 'What’s new'), changeList(changes),
     h('p', {class: 'msg-muted', style: {margin: 0}}, `You have ${buildLabel()}. `, h('a', {href: UPDATE_REPO + '/commits/' + GH_BRANCH, target: '_blank', rel: 'noopener'}, 'Full history on GitHub'))
   ], [h('button', {class: 'btn', onclick: closeModal}, 'Not now'), h('button', {class: 'btn primary', onclick: () => { closeModal(); applyUpdate(latest); }}, 'Update now')], {wide: true});
 }
@@ -3067,6 +3133,7 @@ $('#btn-edit').onclick = () => { editing = !editing; render(); };
 $('#btn-theme').onclick = () => { const o = ['auto', 'dark', 'light']; S.settings.theme = o[(o.indexOf(S.settings.theme) + 1) % 3]; applyTheme(); markDirty(); toast('Theme: ' + (S.settings.theme === 'auto' ? 'match system' : S.settings.theme)); };
 $('#btn-settings').onclick = settingsDialog;
 $('#btn-help').onclick = helpDialog;
+$('#updbtn').onclick = updateClick;
 $('#savebtn').onclick = () => conflict ? saveToFile({interactive: true}) : saveToFile({interactive: true});
 $('#filter').addEventListener('input', applyFilter);
 $('#filter').addEventListener('keydown', e => {
@@ -3140,7 +3207,7 @@ document.addEventListener('keydown', askWriteOnce, true);
 
 /* ---------- boot ---------- */
 setTimeout(() => checkForUpdate(), 8000);
-renderFooter(); setTimeout(fillBuildNumber, 3000);
+renderFooter(); showUpdateState(); setTimeout(fillBuildNumber, 3000);
 refreshLocation(); setInterval(() => refreshLocation(), GEO_TTL);
 seedIcons(S); seedIcons(embedded); saveIconsLocal();
 /* warm the icon cache for links on every page, a few seconds after startup */

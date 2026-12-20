@@ -59,8 +59,10 @@ Types: `birthday`, `anniversary`, `holiday`, `reminder` (happens once), `other`.
 LaunchPad checks this repository once a day. Whenever `LaunchPad.html` has changed on GitHub you'll
 see a bar at the top: **See what's new → Update now**. Only the program is replaced — your links,
 notes, events, pages and settings stay exactly as they are, and a backup copy of your file is
-downloaded first (look in Downloads for `LaunchPad-backup-YYYY-MM-DD.html`). Check anytime with
-⚙ → *Updates* → **Check now**, or turn the checks off there.
+downloaded first (look in Downloads for `LaunchPad-backup-YYYY-MM-DD.html`). The button at the top
+is green when you're up to date and yellow when there's an update; click it anytime. Opening ⚙ also
+checks, and says at the top whether you're up to date. **Check now** checks again; you can turn the
+automatic checks off there.
 
 Firefox/Safari: the updated page is downloaded with your settings inside — replace your file with it.
 
@@ -100,7 +102,7 @@ maintainer's own) are never edited by hand — they pull new code through the bu
 2. Commit with a clear message and push to `main`. **That's the release** — every push that changes
    `LaunchPad.html` is offered to every page, and the commit messages are shown as "What's new".
    (Pushes that only change docs are not offered.)
-3. On your own page: ⚙ → *Updates* → **Check now** → **Update now**.
+3. On your own page: ⚙ → *Updates* → **Update now**.
 
 **Never break people's settings.** If a release changes how settings are stored, raise `SCHEMA`
 and add a conversion step to `MIGRATIONS` in the page (see `docs/ARCHITECTURE.md`).
