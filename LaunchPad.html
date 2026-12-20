@@ -90,19 +90,17 @@ body.hdr-clock #greet .g2{display:flex}
 .iconbtn:hover{background:var(--hover);color:var(--fg)}
 .iconbtn.on{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--fg)}
 .iconbtn svg,.btn svg{width:18px;height:18px}
-#updbtn{--uc:var(--muted);flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--uc);background:var(--card-solid);color:var(--uc);cursor:pointer;font-size:12.5px;font-weight:600;white-space:nowrap}
-#updbtn.ok{--uc:#86d9a0}
-#updbtn.new{--uc:#fbbf63}
-[data-theme=light] #updbtn.ok{--uc:#15703a}
-[data-theme=light] #updbtn.new{--uc:#8a4b08}
-#updbtn svg{width:14px;height:14px;flex:none}
-#updbtn:hover{background:color-mix(in srgb,var(--uc) 14%,var(--card-solid))}
-#updbtn:disabled{cursor:default}
-#savebtn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--input);cursor:pointer;font-size:12.5px;color:var(--muted)}
-#savebtn .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
-#savebtn.dirty{color:var(--fg);border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
-#savebtn.dirty .dot{background:var(--warn)}
-#savebtn.conflict .dot{background:var(--danger)}
+/* status pills: update button and save button */
+.spill{--uc:var(--muted);flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--uc);background:var(--card-solid);color:var(--uc);cursor:pointer;font-size:12.5px;font-weight:600;white-space:nowrap}
+.spill.ok{--uc:#86d9a0}
+.spill.new{--uc:#fbbf63}
+.spill.bad{--uc:#ff9d94}
+[data-theme=light] .spill.ok{--uc:#15703a}
+[data-theme=light] .spill.new{--uc:#8a4b08}
+[data-theme=light] .spill.bad{--uc:#b42318}
+.spill svg{width:14px;height:14px;flex:none}
+.spill:hover{background:color-mix(in srgb,var(--uc) 14%,var(--card-solid))}
+.spill:disabled{cursor:default}
 
 /* ===================================================================
    BANNER / BOARD / BLOCKS
@@ -435,8 +433,8 @@ textarea.f{resize:vertical;min-height:90px;font-family:var(--mono);font-size:12.
   <button class="addblock" id="btn-addblock" title="Add a block">+ Block</button>
   <button class="iconbtn" id="btn-edit" title="Edit layout (E)"></button>
   <button class="iconbtn" id="btn-theme" title="Theme: auto / dark / light"></button>
-  <button id="updbtn" type="button">Check for updates</button>
-  <button id="savebtn" title=""><span class="dot"></span><span class="txt">Saved</span></button>
+  <button id="updbtn" class="spill" type="button">Check for updates</button>
+  <button id="savebtn" class="spill" type="button">Saved</button>
   <button class="iconbtn" id="btn-settings" title="Settings"></button>
   <button class="iconbtn" id="btn-help" title="Help and shortcuts (?)"></button>
 </header>
@@ -703,6 +701,7 @@ const ICON = (() => {
     grip:'<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
     trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
     check:'<path d="M20 6 9 17l-5-5"/>',
+    alert:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/>',
     half:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>',
     chev:'<path d="m6 9 6 6 6-6"/>',
     chevr:'<path d="m9 6 6 6-6 6"/>',
@@ -1216,13 +1215,17 @@ async function checkForExternalChange() {
     }
   } catch {}
 }
+/* state: ok (green check), new (amber half circle), bad (red !), '' (plain) */
+function setPill(b, state, text) {
+  b.className = 'spill ' + state;
+  b.replaceChildren(...(state ? [ico({ok: 'check', new: 'half', bad: 'alert'}[state])] : []), text);
+}
 function updateSaveBtn() {
-  const b = $('#savebtn'), t = $('.txt', b);
-  b.classList.toggle('dirty', dirty); b.classList.toggle('conflict', conflict);
-  if (saving) { t.textContent = 'Saving…'; return; }
-  if (conflict) { t.textContent = 'Conflict'; b.title = 'Click to resolve'; return; }
-  if (!dirty) { t.textContent = fileHandle ? 'Saved' : 'No changes'; b.title = fileHandle ? `Linked to ${fileHandle.name}` : 'No unsaved changes'; return; }
-  t.textContent = FSA ? (fileHandle ? (S.settings.autosave ? 'Unsaved' : 'Save') : 'Save…') : 'Download';
+  const b = $('#savebtn');
+  if (saving) { setPill(b, '', 'Saving…'); return; }
+  if (conflict) { setPill(b, 'bad', 'Conflict'); b.title = 'Click to resolve'; return; }
+  if (!dirty) { setPill(b, 'ok', fileHandle ? 'Saved' : 'No changes'); b.title = fileHandle ? `Linked to ${fileHandle.name}` : 'No unsaved changes'; return; }
+  setPill(b, 'new', FSA ? (fileHandle ? (S.settings.autosave ? 'Unsaved' : 'Save') : 'Save…') : 'Download');
   b.title = FSA ? 'Changes are kept in this browser until saved to the file (Ctrl+S)' : 'This browser cannot write files — download an updated copy (Ctrl+S)';
 }
 function showBanner(msg, actions = []) {
@@ -3011,8 +3014,8 @@ function updateState() {
 let updBusy = false;
 function showUpdateState() {
   const b = $('#updbtn'), st = updateState();
-  b.className = st; b.disabled = updBusy;
-  b.replaceChildren(...(updBusy || !st ? [] : [ico(st === 'ok' ? 'check' : 'half')]), updBusy ? 'Checking…' : st === 'ok' ? 'Up to date' : st === 'new' ? 'Update available' : 'Check for updates');
+  b.disabled = updBusy;
+  setPill(b, updBusy ? '' : st, updBusy ? 'Checking…' : st === 'ok' ? 'Up to date' : st === 'new' ? 'Update available' : 'Check for updates');
   b.title = `You have ${buildLabel()}. ` + (st === 'new' ? 'Click to see what’s new' : 'Click to check for updates');
 }
 async function updateClick() {
