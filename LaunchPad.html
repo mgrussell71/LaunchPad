@@ -201,6 +201,13 @@ body.editing .link{cursor:grab}
 .td input[type=text]{padding:1px 6px}
 .todo>input{flex:none}
 
+/* differences between two versions */
+.dcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+.dcol{min-width:0;border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px}
+.dcol ul{margin:8px 0 0;padding-left:18px;max-height:38vh;overflow:auto}
+.dcol li{margin:4px 0;white-space:pre-line;overflow-wrap:anywhere;font-size:13px}
+.dcol .both{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid currentColor;border-radius:8px;font-size:11px;color:var(--accent-text,var(--accent))}
+
 /* imagepad */
 .bb>.imgpad{flex:1}
 .imgpad{display:flex;flex-direction:column;min-height:0;gap:8px;outline:none;border-radius:var(--radius-sm)}
@@ -936,6 +943,8 @@ function normalize(cfg) {
 const embedded = normalize(JSON.parse(document.getElementById('hp-config').textContent));
 let S = embedded;               // live state
 let baseRev = embedded.meta.rev; // rev of the file we loaded / last saved
+const forCompare = cfg => JSON.stringify({settings: cfg.settings, pages: cfg.pages});
+let baseText = forCompare(embedded);   // what that version held, to tell who changed what in a conflict
 let dirty = false, conflict = false, editing = false;
 let pageIdx = Math.max(0, Math.min(+localStorage.getItem(LS.page) || 0, S.pages.length - 1));
 let staleDraft = null;
@@ -1026,8 +1035,8 @@ async function saveToFile({interactive = true, force = false} = {}) {
     const rev = Date.now().toString(36) + '-' + uid().slice(0, 4);
     S.meta = {rev, savedAt: new Date().toISOString(), savedBy: deviceName()};
     S.iconCache = Object.assign({}, disk.iconCache || {}, S.iconCache || {}, ICONS);
-    const w = await fileHandle.createWritable(); await w.write(replaceConfigInText(text, S)); await w.close();
-    baseRev = rev; dirty = false; conflict = false; localStorage.removeItem(LS.draft);
+    const wrote = forCompare(S), w = await fileHandle.createWritable(); await w.write(replaceConfigInText(text, S)); await w.close();
+    baseRev = rev; baseText = wrote; dirty = false; conflict = false; localStorage.removeItem(LS.draft);
     if (interactive) toast('Saved to ' + fileHandle.name);
   } catch (e) {
     if (e.name === 'NotFoundError') { fileHandle = null; try { await idb.del(HKEY); } catch {} relinkBanner(); }
@@ -1048,15 +1057,89 @@ function downloadCopy() {
   document.body.append(a); a.click(); a.remove();
   toast('Downloaded an updated copy — replace the file in OneDrive with it', 5000);
 }
+/* ---------- what changed between two versions ---------- */
+const SETTING_NAMES = {title: 'Page title', theme: 'Theme', accent: 'Accent color', bgImage: 'Background picture', bgImageLight: 'Picture for the light theme', bgDim: 'Background dim', bgBlur: 'Background blur', columns: 'Columns',
+  favicons: 'Site icons', relay: 'Relay', newTab: 'Open links in a new tab', autosave: 'Auto-save', greeting: 'Greeting', header: 'Header', updates: 'Updates', showLocation: 'Location', glass: 'Blocks see-through', refresh: 'Auto-refresh',
+  clock: 'Clock', clockSeconds: 'Clock seconds', dateStyle: 'Date style', focusSearch: 'Cursor in the search box'};
+const shortText = (v, n = 70) => { v = String(v).replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n - 1) + '…' : v; };
+const sameVal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/* Returns [{key, val, text}]: key says what was touched and val the result, so two change lists can be compared. */
+function listChanges(was, now) {
+  const out = [], add = (key, val, text) => out.push({key, val: JSON.stringify(val) ?? '', text});
+  const plain = v => v === true ? 'on' : v === false ? 'off' : typeof v === 'number' || (typeof v === 'string' && v && v.length <= 40 && !v.startsWith('data:')) ? String(v) : null;
+  for (const k of new Set([...Object.keys(was.settings), ...Object.keys(now.settings)])) {
+    const a = was.settings[k], z = now.settings[k]; if (sameVal(a, z)) continue;
+    const pa = plain(a), pz = plain(z);
+    add('set:' + k, z, `Setting changed: ${SETTING_NAMES[k] || k}` + (pa && pz ? ` (${pa} → ${pz})` : ''));
+  }
+  const pagesOf = c => new Map(c.pages.map(p => [p.id, p])), pa = pagesOf(was), pz = pagesOf(now);
+  for (const [id, p] of pz) { const o = pa.get(id); if (!o) add('page:' + id, p.name, `Page added: ${p.name}`); else if (o.name !== p.name) add('page:' + id, p.name, `Page renamed: ${o.name} → ${p.name}`); }
+  for (const [id, p] of pa) if (!pz.has(id)) add('page:' + id, null, `Page deleted: ${p.name}`);
+  const order = (c, other) => c.pages.map(p => p.id).filter(id => other.has(id));
+  if (!sameVal(order(was, pz), order(now, pa))) add('pageorder', now.pages.map(p => p.id), 'Pages reordered');
+  const blocksOf = c => new Map(c.pages.flatMap(p => p.blocks.map(b => [b.id, {b, p}]))), ba = blocksOf(was), bz = blocksOf(now);
+  const nm = b => b.title || TYPES[b.type]?.label || b.type;
+  let moved = [];
+  for (const [id, {b, p}] of bz) {
+    const o = ba.get(id); if (!o) { add('block:' + id, b, `Block added: ${nm(b)} (on ${p.name})`); continue; }
+    if (o.p.id !== p.id) add('where:' + id, p.id, `Block moved to ${p.name}: ${nm(b)}`);
+    else if (!sameVal(o.b.pos, b.pos)) moved.push([id, b]);
+    blockChanges(o.b, b, nm(b), add);
+  }
+  for (const [id, {b, p}] of ba) if (!bz.has(id)) add('block:' + id, null, `Block deleted: ${nm(b)} (on ${p.name})`);
+  if (moved.length > 4) add('pos', moved.map(([id, b]) => [id, b.pos]), `${moved.length} blocks moved or resized`);
+  else for (const [id, b] of moved) add('pos:' + id, b.pos, `Block moved or resized: ${nm(b)}`);
+  return out;
+}
+const LIST_WORDS = {links: 'Link', todo: 'Task', events: 'Event', imagepad: 'Picture'};
+function blockChanges(a, z, name, add) {
+  let other = [];
+  for (const k of new Set([...Object.keys(a), ...Object.keys(z)])) {
+    if (k === 'pos' || k === 'id' || sameVal(a[k], z[k])) continue;
+    const key = `b:${z.id}:${k}`, va = a[k], vz = z[k];
+    if (k === 'title') add(key, vz, `Block renamed: ${va || '(no title)'} → ${vz || '(no title)'}`);
+    else if (k === 'text' && typeof (va ?? '') === 'string' && typeof (vz ?? '') === 'string') {
+      const la = (va || '').split('\n').filter(x => x.trim()), lz = (vz || '').split('\n').filter(x => x.trim()), left = [...la], plus = [];
+      for (const l of lz) { const i = left.indexOf(l); i < 0 ? plus.push(l) : left.splice(i, 1); }
+      const lines = [...plus.map(l => '+ ' + shortText(l)), ...left.map(l => '− ' + shortText(l))];
+      add(key, vz, `Text changed in ${name}` + (lines.length ? ':\n' + lines.slice(0, 8).join('\n') + (lines.length > 8 ? `\n… and ${lines.length - 8} more lines` : '') : ' (order or spacing)'));
+    } else if (Array.isArray(va ?? []) && Array.isArray(vz ?? []) && [...(va || []), ...(vz || [])].every(x => x && x.id)) {
+      const word = LIST_WORDS[z.type] || 'Item', ma = new Map((va || []).map(x => [x.id, x])), mz = new Map((vz || []).map(x => [x.id, x]));
+      const label = x => { const isNote = z.type === 'imagepad' && !x.img, t = shortText(x.title || x.text || x.name || x.url || '', 50); return `${isNote ? 'Note' : word} %: ${t || (x.img ? 'no note' : 'untitled')} (in ${name})`; };
+      for (const [id, x] of mz) { const o = ma.get(id); if (!o) add(key + ':' + id, x, label(x).replace('%', () => 'added')); else if (!sameVal(o, x)) add(key + ':' + id, x, label(x).replace('%', () => !o.done && x.done ? 'ticked off' : o.done && !x.done && z.type === 'todo' ? 'unticked' : 'changed')); }
+      for (const [id, x] of ma) if (!mz.has(id)) add(key + ':' + id, null, label(x).replace('%', () => 'deleted'));
+      if (!sameVal([...ma.keys()].filter(i => mz.has(i)), [...mz.keys()].filter(i => ma.has(i)))) add(key + ':order', [...mz.keys()], `Order changed in ${name}`);
+    } else if (k === 'collapsed') add(key, !!vz, `Block ${vz ? 'collapsed' : 'expanded'}: ${name}`);
+    else other.push(k);
+  }
+  if (other.length) add(`b:${z.id}:other`, other.map(k => [k, z[k]]), `Block settings changed: ${name}`);
+}
+/* {theirs, mine}: changes on each side since the version both started from; changes made the same way on both sides are left out. */
+function conflictChanges(disk) {
+  const base = JSON.parse(baseText), cp = normalize(JSON.parse(JSON.stringify({version: disk.version, meta: disk.meta, settings: disk.settings, pages: disk.pages})));
+  const theirs = listChanges(base, cp), mine = listChanges(base, JSON.parse(forCompare(S)));
+  const only = (a, b) => a.filter(x => !b.some(y => y.key === x.key && y.val === x.val));
+  const r = {theirs: only(theirs, mine), mine: only(mine, theirs)};
+  for (const x of r.theirs) { const y = r.mine.find(m => m.key === x.key); if (y) x.both = y.both = true; }
+  return r;
+}
 function showConflict(disk) {
   const when = disk.meta?.savedAt ? new Date(disk.meta.savedAt).toLocaleString() : 'recently';
   modal('Changed on another device', h('div', {},
     h('p', {}, `The file was saved by `, h('b', {}, disk.meta?.savedBy || 'another browser'), ` (${when}) after this page loaded.`),
+    conflictList(disk),
     h('p', {class: 'msg-muted'}, 'Keep yours to overwrite that version, or load theirs and drop the changes made here.')), [
     h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
     h('button', {class: 'btn', onclick: () => { localStorage.removeItem(LS.draft); location.reload(); }}, 'Load file version'),
     h('button', {class: 'btn primary', onclick: () => { closeModal(); saveToFile({interactive: true, force: true}); }}, 'Keep mine')
-  ]);
+  ], {wide: true});
+}
+function conflictList(disk) {
+  let d; try { d = conflictChanges(disk); } catch (e) { console.warn('Could not compare versions', e); return h('p', {class: 'msg-muted'}, 'The differences couldn’t be listed.'); }
+  if (!d.theirs.length && !d.mine.length) return h('p', {}, 'Both versions have the same content, so either choice is safe.');
+  const col = (title, note, list) => h('div', {class: 'dcol'}, h('b', {}, `${title} (${list.length})`), h('div', {class: 'msg-muted'}, list.length ? note : 'No changes'),
+    list.length ? h('ul', {}, list.map(x => h('li', {}, x.text, x.both ? h('span', {class: 'both'}, 'changed on both') : null))) : null);
+  return h('div', {class: 'dcols'}, col('Changed in the file', 'Lost if you choose Keep mine', d.theirs), col('Changed here', 'Lost if you choose Load file version', d.mine));
 }
 /* When you come back to the tab, check whether OneDrive brought in a newer version */
 async function checkForExternalChange() {
