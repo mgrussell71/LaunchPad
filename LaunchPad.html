@@ -125,7 +125,7 @@ body.editing .bh{cursor:grab;touch-action:none;user-select:none}
 .bh{display:flex;align-items:center;gap:6px;padding:10px 10px 4px 14px;min-height:38px}
 .bh h2{margin:0;font:600 13px/1.2 var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bh .act{display:flex;gap:2px;opacity:0;transition:opacity .15s}
-.block:hover .bh .act,body.editing .bh .act{opacity:1}
+.block:hover .bh .act,body.editing .bh .act,.block.tour-lit .bh .act{opacity:1}
 .bh .iconbtn{width:26px;height:26px}
 .bh .iconbtn svg{width:15px;height:15px}
 .grip{cursor:grab;color:var(--faint);display:none}
@@ -415,6 +415,24 @@ textarea.f{resize:vertical;min-height:90px;font-family:var(--mono);font-size:12.
 .typecard span{color:var(--muted);font-size:12.5px}
 .typecard.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--input))}
 .wstep{font-size:12px;color:var(--muted);margin:0}
+/* tour: the page is dimmed except a highlighted box around one area, with a card beside it */
+#tour{position:fixed;inset:0;z-index:55}
+#tour.center{background:rgba(0,0,0,.55)}
+.tour-hole{position:fixed;border-radius:12px;outline:3px solid var(--accent);outline-offset:0;box-shadow:0 0 0 200vmax rgba(0,0,0,.55);transition:left .25s,top .25s,width .25s,height .25s;pointer-events:none;animation:tourpulse 1.6s ease-in-out infinite}
+#tour.center .tour-hole{display:none}
+@keyframes tourpulse{50%{outline-color:color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:3px}}
+.tour-card{position:fixed;width:min(370px,calc(100vw - 16px));background:var(--card-solid);border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.45);padding:14px 18px 14px;color:var(--fg);transition:left .25s,top .25s}
+.tour-card:focus{outline:none}
+.tour-card h3{margin:4px 0 6px;font:600 17px/1.3 var(--font-display)}
+.tour-card p{margin:0 0 8px;line-height:1.5}
+.tour-card code{font-family:var(--mono);font-size:12.5px;background:var(--input);padding:1px 5px;border-radius:4px}
+.tour-card .tc{font-size:12px;color:var(--muted)}
+.tour-card .tbar{height:3px;border-radius:2px;background:var(--input);margin:6px 0 4px;overflow:hidden}
+.tour-card .tbar span{display:block;height:100%;background:var(--accent);transition:width .25s}
+.tour-card .tm{font-size:12.5px;color:var(--muted);border-left:3px solid var(--accent);padding:2px 0 2px 9px;margin:4px 0 8px}
+.tour-card .tf{display:flex;gap:8px;align-items:center;margin-top:12px}
+.tour-card .tf .left{margin-right:auto}
+@media (prefers-reduced-motion:reduce){.tour-hole,.tour-card{transition:none;animation:none}}
 .qa-row{display:grid;grid-template-columns:22px 1fr 1.2fr 28px;gap:8px;align-items:center}
 .qa-row .u{color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spin{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
@@ -1266,7 +1284,9 @@ function modal(title, body, footer = [], opts = {}) {
   setTimeout(() => !m.contains(document.activeElement) && (m.querySelector('[autofocus]') || m.querySelector('.mb input,.mb textarea,.mb select'))?.focus(), 30);
   return m;
 }
-function closeModal() { $('#overlay').classList.remove('show'); $('#overlay').innerHTML = ''; const f = modalOnClose; modalOnClose = null; f && f(); }
+function closeModal() { $('#overlay').classList.remove('show'); $('#overlay').innerHTML = ''; const f = modalOnClose; modalOnClose = null; f && f();
+  if (tourPending) { tourPending = false; setTimeout(tourWhenFree, 250); } }   // a tour waiting for a window (e.g. bookmark import) to close
+let tourPending = false;
 const modalOpen = () => $('#overlay').classList.contains('show');
 function confirmModal(title, body, okText = 'OK', danger = false) {
   return new Promise(res => {
@@ -3119,7 +3139,7 @@ function shrinkImage(file, max = 2560, q = .82) {
     r.readAsDataURL(file);
   });
 }
-function pickFile(accept) { return new Promise(res => { const i = h('input', {type: 'file', accept, onchange: () => res(i.files[0] || null)}); i.click(); }); }
+function pickFile(accept) { return new Promise(res => { const i = h('input', {type: 'file', accept, onchange: () => res(i.files[0] || null), oncancel: () => res(null)}); i.click(); }); }
 /* Bookmarks import. An exported bookmarks .html file always works. Chrome/Edge also keep bookmarks as JSON
    in the browser profile: "Bookmarks" (on this computer) and, in Chrome when signed in without sync,
    "AccountBookmarks" (saved to the Google account). Newer Chrome versions are moving to encrypted copies
@@ -3127,7 +3147,7 @@ function pickFile(accept) { return new Promise(res => { const i = h('input', {ty
 const BOOKMARK_FILES = [['Chrome — bookmarks on this computer', '%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\Bookmarks'],
                         ['Chrome — bookmarks saved to your Google account', '%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\AccountBookmarks'],
                         ['Edge', '%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\Bookmarks']];
-async function importExportedBookmarks() { const f = await pickFile('.html,.htm'); if (f) readBookmarksFile(f); }
+async function importExportedBookmarks() { const f = await pickFile('.html,.htm'); if (f) await readBookmarksFile(f); }
 function importBookmarks() {
   const row = ([name, path]) => {
     const inp = h('input', {type: 'text', value: path, readonly: true, 'aria-label': `${name} bookmarks file location`, onfocus: e => e.target.select()});
@@ -3469,7 +3489,8 @@ function welcome() {
     else if (layout) { S.pages.push(makePage(layout)); pageIdx = S.pages.length - 1; }
     applied = layout; localStorage.setItem(LS.page, pageIdx); commit();
   };
-  const finish = then => { seen(); closeModal(); render(); then?.(); };   // each choice was already kept as it was made
+  /* each choice was already kept as it was made. Done (and the import / link buttons, once they finish) go on to the tour; Skip doesn't */
+  const finish = async (then, tour = true) => { seen(); closeModal(); render(); try { await then?.(); } catch {} if (tour) tourWhenFree(); };
   const steps = [
     () => ['Welcome to LaunchPad', [
       h('p', {style: {margin: 0}}, fresh ? 'Your start page lives in this one file: links, notes and settings are saved inside it. Three quick steps, and you can change everything later.'
@@ -3509,7 +3530,7 @@ function welcome() {
   const show = () => {
     const [title, body] = steps[step]();
     modal(title, [h('p', {class: 'wstep'}, `Step ${step + 1} of ${steps.length}`), ...body], [
-      step ? h('button', {class: 'btn left', onclick: () => { step--; show(); }}, 'Back') : h('button', {class: 'btn left', onclick: () => finish()}, 'Skip'),
+      step ? h('button', {class: 'btn left', onclick: () => { step--; show(); }}, 'Back') : h('button', {class: 'btn left', onclick: () => finish(null, false)}, 'Skip'),
       step < steps.length - 1 ? h('button', {class: 'btn primary', onclick: () => { step++; show(); }}, 'Next') : h('button', {class: 'btn primary', onclick: () => finish()}, 'Done')
     ], {wide: true, onClose: seen});
   };
@@ -3551,9 +3572,148 @@ function helpDialog() {
     h('p', {}, h('b', {}, 'Web widget'), ' frames a page (use the site’s embed link). ', h('b', {}, 'HTML snippet'), ' runs a pasted embed code in a locked sandbox.'),
     h('div', {class: 'sect'}, 'Set as your home page'),
     h('p', {}, 'Open the file, copy the ', h('code', {}, 'file:///…'), ' address, and paste it into your browser’s “On startup → Open specific pages” and Home button settings. To use it on new tabs, use a “custom new tab” extension that points to the file.')
-  ), [h('button', {class: 'btn left', onclick: () => { closeModal(); welcome(); }}, 'Show the welcome again'), h('button', {class: 'btn primary', onclick: closeModal}, 'Got it')]);
+  ), [h('button', {class: 'btn left', onclick: () => { closeModal(); welcome(); }}, 'Show the welcome again'),
+    h('button', {class: 'btn', onclick: () => { closeModal(); startTour(); }}, 'Take the tour'), h('button', {class: 'btn primary', onclick: closeModal}, 'Got it')]);
 }
 const allBlocksOf = type => S.pages.flatMap(p => p.blocks.filter(b => b.type === type));
+
+/* ===================================================================
+   TOUR — a step-by-step walk through the page. Each step dims the page except a highlighted box around
+   one area and explains it in a card beside it. A step whose area isn't on this page is shown in the
+   middle of the screen with a note on how to add it. Runs after the welcome window, and from Help.
+   The search steps type an example into the box to show its suggestions; nothing is opened or saved.
+   =================================================================== */
+const tourBlock = type => $$(`#board .block.t-${type}`).find(el => el.offsetHeight > 0) || null;
+const tourSearch = () => tourBlock('search');
+const tc = s => h('code', {}, s), tk = s => h('span', {class: 'kbd'}, s);
+const tourSearchBox = () => { const el = tourSearch(), b = el && findBlock(el.dataset.id)?.block; return b ? {b, inp: $('.search input', el)} : null; };
+const ADD_IT = what => `There’s no ${what} on this page. To add one, click the pencil (or press E), then + Block.`;
+const TOUR = [
+  {title: 'Search the web', at: tourSearch, missing: ADD_IT('search box'),
+    text: () => ['Type anything and press ', tk('Enter'), ' to search. The buttons under the box switch the search engine, or press ', tk('Tab'), ' in an empty box. Type a web address like ', tc('github.com'), ' to go straight there.']},
+  {title: 'Open a link by typing its name', at: tourSearch, missing: ADD_IT('search box'), around: '#suggest.show',
+    demo: () => { const l = page().blocks.filter(b => b.type === 'links').flatMap(b => b.items).find(x => (x.title || '').length >= 4); return l ? l.title.slice(0, Math.min(5, l.title.length - 1)).trim() : 'cal'; },
+    text: d => ['Type the first few letters of any link’s name, like ', tc(d), ', and press ', tk('Enter'), ' to open it. ', tk('↑'), ' ', tk('↓'), ' pick another line; ', tk('Ctrl+Enter'), ' opens it in a new tab.']},
+  {title: 'Search one site with a code', at: tourSearch, missing: ADD_IT('search box'), around: '#suggest.show',
+    demo: () => { const sb = tourSearchBox(); if (!sb) return ''; const c = engineCodes(sb.b), i = c.indexOf('yt') >= 0 ? c.indexOf('yt') : c.findIndex(x => x); return i < 0 ? '' : c[i] + ' cats'; },
+    text: d => { const sb = tourSearchBox(), c = sb ? engineCodes(sb.b) : [], list = sb ? sb.b.engines.map((en, i) => c[i] ? `${c[i]} ${en.name}` : null).filter(Boolean) : [];
+      return [d ? ['Start with a short code and a space to search just one site: ', tc(d), ' searches ', d.startsWith('yt ') ? 'YouTube' : 'that site', '. '] : 'Give an engine a code in the search box’s settings, then type the code and a space to search just that site. ',
+        list.length ? ['Codes in this box: ', list.join(' · '), '.'] : null]; }},
+  {title: 'Quick answers', at: tourSearch, missing: ADD_IT('search box'), around: '#suggest.show', demo: () => '15% of 240',
+    text: () => ['Sums, conversions and times appear as you type: ', tc('15% of 240'), ', ', tc('5 km in miles'), ', ', tc('70 f to c'), ', ', tc('time in Tokyo'), '. Click an answer to copy it.']},
+  {title: 'Your links', at: () => tourBlock('links'), missing: 'There’s no Links block on this page. Paste a web address anywhere on the page and LaunchPad offers to add it.',
+    text: () => ['Click a link to open it. To add one, paste a web address anywhere on the page (', tk('Ctrl+V'), '), or drag a browser tab or a link onto a block. In edit mode, click a link to rename it or give it a shortcut key.']},
+  {title: 'Find a link', at: () => $('#filter'),
+    text: () => ['Press ', tk('/'), ' and start typing to narrow every link on the page down to the ones that match. ', tk('Enter'), ' opens the first one.']},
+  {title: 'Add links', at: () => $('#btn-add'),
+    text: () => ['Add one link or many at once (or press ', tk('A'), '). Names are filled in from the address, and you choose the block they go in.']},
+  {title: 'Notes', at: () => tourBlock('notes'), missing: ADD_IT('Notes block'),
+    text: () => ['A scratchpad that saves into the file as you type. Web addresses become clickable, and a line starting with ', tc('-'), ' becomes a bullet.']},
+  {title: 'Upcoming events', at: () => tourBlock('events'), missing: ADD_IT('Upcoming events block'),
+    text: () => ['Birthdays, anniversaries, holidays and reminders, soonest first. Press + to add one; the list button shows them all and lets you paste many at once.']},
+  {title: 'Weather', at: () => tourBlock('weather'), missing: ADD_IT('Weather block'),
+    text: () => ['Current conditions and the next few days. To change the town, click the pencil, then the sliders button on this block.']},
+  {title: 'To-do list', at: () => tourBlock('todo'), missing: ADD_IT('To-do list'),
+    text: () => ['Type a task and press ', tk('Enter'), '; tick it off when it’s done. Drag tasks to put them in order.']},
+  {title: 'Block buttons', lit: true,   // the buttons normally show only under the mouse, so keep them showing on this block
+    at: () => { const hs = $$('#board .block:not(.notitle) .bh').filter(x => x.offsetHeight > 0 && $('.act', x)?.children.length);
+      return hs.find(x => x.closest('.t-links')) || hs.sort((a, b) => $('.act', b).children.length - $('.act', a).children.length)[0] || null; },
+    missing: 'Blocks with a title have their own buttons in the top corner.',
+    text: () => ['Each block has its own buttons in its top corner: add, open all, refresh or collapse, depending on the block. In edit mode there are two more: block settings and delete.']},
+  {title: 'Edit mode', at: () => $('#btn-edit'),
+    text: () => ['Click the pencil (or press ', tk('E'), ') to change the layout: drag a block by its title to move it, drag its bottom-right corner to resize it, and use ', h('b', {}, '+ Block'), ' to add one. Click the pencil again when you’re done.']},
+  {title: 'Pages', at: () => $('#tabs')?.children.length ? $('#tabs') : null, onlyNote: true,   // with one page there are no tabs to talk about
+    missing: ['You have one page, so no page tabs show yet. In edit mode, ', h('b', {}, '+ Page'), ' adds another: blank, or ready-made (Everyday, Work, Home or Minimal).'],
+    text: () => ['Your pages are the tabs at the top. Press ', tk('Alt+1'), '…', tk('9'), ' to switch. In edit mode, ', h('b', {}, '+ Page'), ' adds a blank or ready-made page (Everyday, Work, Home or Minimal).']},
+  {title: 'Theme', at: () => $('#btn-theme'),
+    text: () => ['Switch between matching your computer, dark and light. Colors and a background picture are in Settings.']},
+  {title: 'Saving', at: () => $('#savebtn'),
+    text: () => ['Everything you change is saved inside this file. Green “Saved” means the file is up to date; yellow means changes are waiting. Link the file once in each browser and it saves by itself; keep it in OneDrive to use it on several computers.']},
+  {title: 'Updates', at: () => $('#updbtn'),
+    text: () => ['LaunchPad looks for a new version each time it opens. Green means you’re up to date; yellow means an update is ready. Click it to see what’s new. Updating keeps your links, notes and settings.']},
+  {title: 'Settings and Help', at: () => $('#btn-settings'), also: () => $('#btn-help'),
+    text: () => ['Settings has the look, clock, background, saving, and importing bookmarks. Help (', tk('?'), ') lists every shortcut, and ', h('b', {}, 'Take the tour'), ' runs this tour again.']}
+];
+let tour = null;
+/* after the welcome window: now, or as soon as an open window (e.g. bookmark import) closes */
+function tourWhenFree() { if (modalOpen()) tourPending = true; else startTour(); }
+function startTour(at = 0) {
+  if (tour) return;
+  sugClose(); if (editing) { editing = false; render(); }
+  const fromPage = pageIdx;   // shown on the page with a search box, then back to this one at the end
+  if (!page().blocks.some(b => b.type === 'search')) { const i = S.pages.findIndex(p => p.blocks.some(b => b.type === 'search')); if (i >= 0) switchPage(i); }
+  const hole = h('div', {class: 'tour-hole'}), card = h('div', {class: 'tour-card', tabindex: '-1', role: 'document'});
+  const root = h('div', {id: 'tour', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'LaunchPad tour'}, hole, card);
+  document.body.append(root);
+  const key = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;   // browser shortcuts (reload, zoom, find) still work
+    if (e.key === 'Tab') { const bs = $$('button', card), i = bs.indexOf(document.activeElement); e.preventDefault(); bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length]?.focus(); }
+    else if ((e.key === 'Enter' || e.key === ' ') && card.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON') return;   // the button handles it
+    else if (e.key === 'Escape') endTour();
+    else if (e.key === 'ArrowRight' || e.key === 'Enter') tourGo(1);
+    else if (e.key === 'ArrowLeft') tourGo(-1);
+    e.preventDefault(); e.stopPropagation();   // nothing reaches the page underneath (no E, no shortcuts)
+  };
+  const place = () => tourPlace();
+  document.addEventListener('keydown', key, true); addEventListener('resize', place); addEventListener('scroll', place, true);
+  tour = {i: Math.max(0, Math.min(at, TOUR.length - 1)), root, hole, card, key, place, fromPage, tick: setInterval(place, 400)};
+  tourShow();
+}
+function endTour() {
+  if (!tour) return;
+  tourDemoOff(); document.removeEventListener('keydown', tour.key, true); removeEventListener('resize', tour.place); removeEventListener('scroll', tour.place, true);
+  clearInterval(tour.tick); tour.root.remove();
+  const back = tour.fromPage; tour = null;
+  if (back !== pageIdx && S.pages[back]) switchPage(back);
+}
+function tourGo(d) { const n = tour.i + d; if (n < 0) return; if (n >= TOUR.length) { endTour(); toast('Tour finished. Help (?) can show it again.', 3500); return; } tour.i = n; tourShow(); }
+function tourDemoOff() {
+  $$('.tour-lit').forEach(x => x.classList.remove('tour-lit'));
+  if (tour?.demo) { const inp = tour.demo; tour.demo = null; if (inp.isConnected) inp.value = ''; sugClose(); }
+}
+function tourShow() {
+  const step = TOUR[tour.i], n = TOUR.length;
+  tourDemoOff();
+  const el = step.at(); if (el && step.lit) el.closest('.block')?.classList.add('tour-lit');
+  if (el) { const r = el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 20) el.scrollIntoView({block: r.height > innerHeight * .6 ? 'start' : 'center'}); }
+  let demo = '';
+  if (el && step.demo) { demo = step.demo(); const sb = tourSearchBox(); if (demo && sb?.inp) { sb.inp.value = demo; tour.demo = sb.inp; sugUpdate(sb.b, sb.inp); } }
+  const last = tour.i === n - 1;
+  tour.card.replaceChildren(...[
+    h('div', {class: 'tc'}, `Step ${tour.i + 1} of ${n}`), h('div', {class: 'tbar'}, h('span', {style: {width: ((tour.i + 1) / n * 100) + '%'}})),
+    h('h3', {id: 'tour-title'}, step.title),
+    !el && step.onlyNote ? h('p', {}, step.missing) : h('p', {}, step.text(demo)),
+    !el && step.missing && !step.onlyNote ? h('p', {class: 'tm'}, step.missing) : null,
+    h('div', {class: 'tf'},
+      last ? null : h('button', {type: 'button', class: 'btn sm left', onclick: endTour}, 'Skip tour'),
+      tour.i ? h('button', {type: 'button', class: 'btn sm' + (last ? ' left' : ''), onclick: () => tourGo(-1)}, 'Back') : null,
+      h('button', {type: 'button', class: 'btn sm primary', onclick: () => tourGo(1)}, last ? 'Finish' : 'Next'))].filter(Boolean));
+  tour.card.setAttribute('aria-labelledby', 'tour-title');
+  tourPlace();
+  $('.btn.primary', tour.card).focus({preventScroll: true});
+}
+/* the highlighted box around this step's area (and its suggestion list), and the card beside it */
+function tourPlace() {
+  if (!tour) return;
+  const step = TOUR[tour.i], els = [step.at(), step.also?.(), step.around ? $(step.around) : null].filter(e => e && e.isConnected && e.offsetHeight > 0);
+  const card = tour.card, cw = card.offsetWidth, ch = card.offsetHeight, m = 8, gap = 14;
+  if (!els.length) {
+    tour.root.classList.add('center');
+    Object.assign(card.style, {left: Math.max(m, (innerWidth - cw) / 2) + 'px', top: Math.max(m, (innerHeight - ch) / 2) + 'px'}); return;
+  }
+  tour.root.classList.remove('center');
+  const rs = els.map(e => e.getBoundingClientRect()), pad = 6;
+  const r = {left: Math.min(...rs.map(x => x.left)) - pad, top: Math.min(...rs.map(x => x.top)) - pad, right: Math.max(...rs.map(x => x.right)) + pad, bottom: Math.max(...rs.map(x => x.bottom)) + pad};
+  Object.assign(tour.hole.style, {left: r.left + 'px', top: r.top + 'px', width: (r.right - r.left) + 'px', height: (r.bottom - r.top) + 'px'});
+  const clampX = x => Math.max(m, Math.min(x, innerWidth - cw - m)), clampY = y => Math.max(m, Math.min(y, innerHeight - ch - m));
+  let left, top;
+  if (r.bottom + gap + ch <= innerHeight - m) { top = r.bottom + gap; left = clampX(r.left); }
+  else if (r.top - gap - ch >= m) { top = r.top - gap - ch; left = clampX(r.left); }
+  else if (r.right + gap + cw <= innerWidth - m) { left = r.right + gap; top = clampY(r.top); }
+  else if (r.left - gap - cw >= m) { left = r.left - gap - cw; top = clampY(r.top); }
+  else { left = innerWidth - cw - m; top = innerHeight - ch - m; }   // a very large area: the card sits in the corner
+  Object.assign(card.style, {left: left + 'px', top: top + 'px'});
+}
 
 /* ===================================================================
    GLOBAL EVENTS
