@@ -285,6 +285,20 @@ details>summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)
 .engines{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .chip{border:1px solid var(--border);background:transparent;border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted);cursor:pointer}
 .chip.on{border-color:var(--accent);color:var(--fg);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+/* search box suggestions: floats on the page so a block's edge can't cut it off */
+#suggest{position:fixed;z-index:45;display:none;flex-direction:column;gap:1px;padding:6px;background:var(--card-solid);border:1px solid var(--border);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.35);overflow:auto}
+#suggest.show{display:flex}
+.sg{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;cursor:pointer;min-width:0}
+.sg.on{background:var(--hover);box-shadow:inset 3px 0 0 var(--accent)}
+.sg .si{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;color:var(--muted);font-weight:700;font-size:12px;overflow:hidden}
+.sg .si svg{width:16px;height:16px}
+.sg .si img{width:18px;height:18px}
+.sg .si.lt{color:#fff}
+.sgt{flex:1;min-width:0}
+.sgl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgs{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg.answer .sgl{font:600 16px var(--font-display);color:var(--accent-text,var(--accent));white-space:normal}
+.sgk{flex:none;font-size:11.5px;color:var(--muted)}
 
 /* feed */
 .feed{display:flex;flex-direction:column}
@@ -399,6 +413,8 @@ textarea.f{resize:vertical;min-height:90px;font-family:var(--mono);font-size:12.
 .typecard:hover{border-color:var(--accent)}
 .typecard b{display:block;margin-bottom:3px}
 .typecard span{color:var(--muted);font-size:12.5px}
+.typecard.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--input))}
+.wstep{font-size:12px;color:var(--muted);margin:0}
 .qa-row{display:grid;grid-template-columns:22px 1fr 1.2fr 28px;gap:8px;align-items:center}
 .qa-row .u{color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spin{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
@@ -709,7 +725,8 @@ const ICON = (() => {
     open:'<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     x:'<path d="M18 6 6 18M6 6l12 12"/>',
     list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
-    sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'
+    sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+    search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'
   };
   const o = {};
   for (const k in p) o[k] = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p[k]}</svg>`;
@@ -1386,7 +1403,7 @@ function renderTabs() {
     onclick: () => switchPage(i),
     ondblclick: async () => { if (!editing) return; const n = await promptModal('Rename page', 'Page name', p.name); if (n) { p.name = n; commit(); } }}, p.name)));
   if (editing) {
-    t.append(h('button', {class: 'tab add', title: 'Add page', onclick: async () => { const n = await promptModal('New page', 'Page name', 'Page ' + (S.pages.length + 1)); if (n) { S.pages.push({id: uid(), name: n, blocks: []}); pageIdx = S.pages.length - 1; commit(); } }}, '+ Page'));
+    t.append(h('button', {class: 'tab add', title: 'Add a blank or ready-made page', onclick: newPageDialog}, '+ Page'));
     if (S.pages.length > 1 && page().blocks.length) t.append(h('button', {class: 'tab add', title: 'Move every block on this page to another page', onclick: movePageDialog}, '⇢ Move blocks'));
     if (S.pages.length > 1) t.append(h('button', {class: 'tab add', title: 'Delete this page', onclick: async () => { if (await confirmModal('Delete page', `Delete “${page().name}” and all its blocks?`, 'Delete', true)) { S.pages.splice(pageIdx, 1); pageIdx = 0; commit(); } }}, '− Page'));
   }
@@ -1407,7 +1424,7 @@ function movePageDialog() {
 }
 function switchPage(i) { pageIdx = i; localStorage.setItem(LS.page, i); render(); }
 function render() {
-  applyTheme(); renderTabs();
+  sugClose(); applyTheme(); renderTabs();
   document.body.classList.toggle('editing', editing);
   $('#btn-edit').classList.toggle('on', editing);
   /* redrawing must not interrupt someone typing in a search box */
@@ -1514,26 +1531,39 @@ const TYPES = {
       b.items.length ? linkColors(b) : null]
   },
   search: {
-    label: 'Search box', desc: 'One box, several engines. Type a web address to go straight to it.',
+    label: 'Search box', desc: 'One box, several engines. Opens web addresses and your links, and answers sums and conversions.',
     make: () => ({title: '', current: 0, engines: [{name: 'Google', url: 'https://www.google.com/search?q=%s'}, {name: 'Bing', url: 'https://www.bing.com/search?q=%s'}]}),
     render(b) {
       b.current = Math.min(b.current || 0, Math.max(0, b.engines.length - 1));
-      const inp = h('input', {type: 'search', class: 'q', placeholder: `Search ${b.engines[b.current]?.name || ''}…`, autocomplete: 'off'});
-      const go = (e) => { e.preventDefault(); const q = inp.value.trim(); if (!q) return; const eng = b.engines[b.current]; if (!eng) return;
-        const direct = b.direct !== false && typedAddress(q); if (direct) { openUrl(direct, e.ctrlKey); return; }
-        const url = eng.url.includes('%s') ? eng.url.replace('%s', encodeURIComponent(q)) : eng.url + encodeURIComponent(q);
-        openUrl(url, e.ctrlKey); };
-      const form = h('form', {class: 'search', onsubmit: go}, inp);
-      const chips = h('div', {class: 'engines'}, b.engines.map((en, i) => h('button', {type: 'button', class: 'chip' + (i === b.current ? ' on' : ''), onclick: () => {
+      const codes = engineCodes(b);
+      const inp = h('input', {type: 'search', class: 'q', placeholder: `Search ${b.engines[b.current]?.name || ''}…`, autocomplete: 'off',
+        role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': 'suggest', 'aria-label': 'Search, or open a link'});
+      /* Enter runs the highlighted suggestion: an engine code, a web address, a link, or a search */
+      const go = (e, newTab) => { e.preventDefault(); if (!inp.value.trim()) return; if (SUG.inp !== inp) sugUpdate(b, inp); sugRun(SUG.rows[SUG.i], newTab); };
+      const form = h('form', {class: 'search', onsubmit: e => go(e, false)}, inp);
+      const chips = h('div', {class: 'engines'}, b.engines.map((en, i) => h('button', {type: 'button', class: 'chip' + (i === b.current ? ' on' : ''),
+        title: codes[i] ? `Or type ${codes[i]} and a space in the box` : null, onclick: () => {
         b.current = i; $$('.chip', chips).forEach((c, j) => c.classList.toggle('on', j === i)); inp.placeholder = `Search ${en.name}…`; inp.focus(); markDirty(); }}, en.name)));
-      inp.addEventListener('keydown', e => { if (e.key === 'Escape' && inp.value === '') inp.blur(); });
-      inp.addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && inp.value === '' && b.engines.length > 1) { e.preventDefault(); chips.children[(b.current + 1) % b.engines.length].click(); } });
+      inp.addEventListener('input', () => sugUpdate(b, inp));
+      inp.addEventListener('focus', () => { if (inp.value.trim()) sugUpdate(b, inp); });
+      inp.addEventListener('blur', () => setTimeout(() => { if (SUG.inp === inp && document.activeElement !== inp) sugClose(); }, 120));
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!inp.value.trim()) return; e.preventDefault(); if (SUG.inp !== inp) sugUpdate(b, inp); sugMove(e.key === 'ArrowDown' ? 1 : -1); }
+        else if (e.key === 'Enter' && !e.isComposing) go(e, e.ctrlKey || e.metaKey);
+        else if (e.key === 'Escape') { if (sugOpen()) { e.preventDefault(); e.stopPropagation(); sugClose(); } else if (inp.value === '') inp.blur(); }
+        else if (e.key === 'Tab' && !e.shiftKey && inp.value === '' && b.engines.length > 1) { e.preventDefault(); chips.children[(b.current + 1) % b.engines.length].click(); }
+      });
       return h('div', {}, form, b.engines.length > 1 ? chips : null);
     },
     edit: b => {
-      const ta = h('textarea', {class: 'f', value: b.engines.map(e => `${e.name} | ${e.url}`).join('\n'), oninput: e => {
-        b.engines = e.target.value.split('\n').map(l => l.split('|').map(s => s.trim())).filter(([n, u]) => n && u && safeUrl(u.replace('%s', 'x'))).map(([name, url]) => ({name, url})); }});
-      return [fld('Engines — one per line: Name | URL with %s', ta, 'Tip: Tab in an empty search box cycles engines.'),
+      const codes = engineCodes(b);
+      const ta = h('textarea', {class: 'f', value: b.engines.map((e, i) => `${e.name} | ${e.url}` + (codes[i] ? ` | ${codes[i]}` : e.code === '' ? ' | -' : '')).join('\n'), oninput: e => {
+        b.engines = e.target.value.split('\n').map(l => l.split('|').map(s => s.trim())).filter(([n, u]) => n && u && safeUrl(u.replace('%s', 'x')))
+          .map(([name, url, code]) => code == null || code === '' ? {name, url} : {name, url, code: code === '-' ? '' : cleanCode(code)}); }});
+      return [fld('Engines — one per line: Name | URL with %s | shortcut code', ta,
+          'Type a code and a space in the box to search that site, e.g. “yt cats”. Leave the code off to use the usual one, or write - for none. Tab in an empty box cycles engines.'),
+        h('label', {class: 'check'}, h('input', {type: 'checkbox', checked: b.suggest !== false, onchange: e => { if (e.target.checked) delete b.suggest; else b.suggest = false; }}),
+          h('span', {}, 'As I type, show my links and quick answers (sums, conversions, times)')),
         fld('When you type a web address', h('select', {onchange: e => { if (e.target.value === '1') delete b.direct; else b.direct = false; }},
           h('option', {value: '1', selected: b.direct !== false}, 'Go to the site'), h('option', {value: '0', selected: b.direct === false}, 'Search for it')), 'For example github.com or localhost:8080.')];
     }
@@ -1665,21 +1695,8 @@ const TYPES = {
         fetchWithTimeout(url).then(t => { const d = JSON.parse(t); cacheSet(key, d); draw(d); }).catch(() => { box.innerHTML = ''; box.append(h('div', {class: 'msg-muted'}, "Couldn't reach the weather service.")); }); }
       return box;
     },
-    edit: b => {
-      const q = h('input', {type: 'text', value: b.place || '', placeholder: 'City, e.g. Fishers'});
-      const res = h('div', {class: 'msg-muted'}, b.lat != null ? `Current: ${b.place} (${(+b.lat).toFixed(3)}, ${(+b.lon).toFixed(3)})` : '');
-      const look = async () => {
-        res.textContent = 'Looking up…';
-        try { const j = JSON.parse(await fetchWithTimeout(`https://geocoding-api.open-meteo.com/v1/search?count=5&name=${encodeURIComponent(q.value.split(',')[0].trim())}`));
-          res.innerHTML = ''; if (!j.results?.length) { res.textContent = 'No match.'; return; }
-          j.results.forEach(r => res.append(h('button', {type: 'button', class: 'chip', style: {margin: '2px'}, onclick: () => {
-            b.lat = r.latitude; b.lon = r.longitude; b.place = [r.name, r.admin1, r.country_code].filter(Boolean).join(', '); q.value = b.place; res.textContent = 'Selected: ' + b.place; }}, [r.name, r.admin1, r.country_code].filter(Boolean).join(', '))));
-        } catch { res.textContent = 'Lookup failed.'; }
-      };
-      q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); look(); } });
-      return [fld('Location', h('div', {class: 'row'}, q, h('button', {type: 'button', class: 'btn', onclick: look}, 'Look up')), null), res,
-        fld('Units', h('select', {onchange: e => b.units = e.target.value}, h('option', {value: 'F', selected: b.units !== 'C'}, '°F, mph'), h('option', {value: 'C', selected: b.units === 'C'}, '°C, km/h')))];
-    }
+    edit: b => [...placeFinder(b),
+        fld('Units', h('select', {onchange: e => b.units = e.target.value}, h('option', {value: 'F', selected: b.units !== 'C'}, '°F, mph'), h('option', {value: 'C', selected: b.units === 'C'}, '°C, km/h')))]
   },
   clocks: {
     label: 'World clocks', desc: 'Times in the zones you work with.',
@@ -2483,6 +2500,246 @@ function openInWindow(url) {
 }
 function openAll(b) { let blocked = 0; for (const l of b.items) { const w = window.open(safeUrl(l.url), '_blank', 'noopener'); if (w === null) blocked++; } if (blocked) toast('Your browser blocked some tabs — allow pop-ups for this page'); }
 
+/* ===================================================================
+   SEARCH BOX AS A LAUNCHER — engine codes ("yt cats"), your own links as you type, and quick answers
+   (sums, unit conversions, times in other places). Enter runs the highlighted row; a quick answer
+   never takes Enter over, it is copied by clicking it.
+   =================================================================== */
+/* Built-in codes for well-known sites, so existing search boxes get them without any change to the file.
+   Never use an everyday first word (a, so, it, my…) as a code: "a recipe" must stay a normal search. */
+const ENGINE_CODES = [['google.com/maps', 'm'], ['maps.google.', 'm'], ['google.', 'g'], ['bing.', 'b'], ['duckduckgo.', 'd'], ['claude.ai', 'c'], ['chatgpt.', 'gpt'],
+  ['youtube.', 'yt'], ['wikipedia.', 'w'], ['github.', 'gh'], ['linkedin.', 'li'], ['learn.microsoft.', 'ms'], ['amazon.', 'amz'], ['reddit.', 'r'], ['stackoverflow.', 'sof'], ['ebay.', 'eb'], ['imdb.', 'imdb']];
+const cleanCode = s => String(s ?? '').trim().toLowerCase().replace(/^!/, '');
+/* the code each engine answers to ('' = none): its own `code`, or the built-in one if no other engine uses it */
+function engineCodes(b) {
+  const used = new Set(), own = (b.engines || []).map(en => { if (en.code == null) return null; const c = cleanCode(en.code); if (!/^[a-z0-9]{1,8}$/.test(c)) return ''; used.add(c); return c; });
+  return own.map((c, i) => {
+    if (c != null) return c;
+    const u = String(b.engines[i].url || '').toLowerCase().replace(/^[a-z]+:\/\/(www\.)?/, '');
+    const d = ENGINE_CODES.find(([k]) => u.startsWith(k) || u.split('/')[0].includes('.' + k))?.[1];
+    if (!d || used.has(d)) return ''; used.add(d); return d;
+  });
+}
+const engUrl = (en, q) => en.url.includes('%s') ? en.url.replace('%s', encodeURIComponent(q)) : en.url + encodeURIComponent(q);
+/* your links whose name (or address) matches; score 3 = name starts with it, 2 = a word in the name does */
+function findLinks(q, max = 6) {
+  q = q.toLowerCase(); const seen = new Set(), out = [];
+  for (const l of allLinks()) {
+    const u = safeUrl(l.url); if (!u || seen.has(u)) continue;
+    const t = (l.title || '').toLowerCase(), host = hostOf(u).replace(/^www\./, '');
+    const score = t.startsWith(q) ? 3 : t.split(/[^\p{L}\p{N}]+/u).some(w => w && w.startsWith(q)) ? 2 : t.includes(q) || (q.length > 2 && host.includes(q)) ? 1 : 0;
+    if (score) { seen.add(u); out.push({l, u, score}); }
+  }
+  return out.sort((a, b) => b.score - a.score || (a.l.title || '').length - (b.l.title || '').length).slice(0, max);
+}
+/* rows for what's typed; `pick` marks the one Enter runs */
+function launchRows(b, q) {
+  const rows = [], eng = b.engines[b.current];
+  const m = /^(!?\S{1,9})\s+(\S.*)$/.exec(q), code = m ? cleanCode(m[1]) : '', ci = code ? engineCodes(b).indexOf(code) : -1;
+  if (ci >= 0) { const en = b.engines[ci]; rows.push({kind: 'search', label: `Search ${en.name} for “${m[2]}”`, url: engUrl(en, m[2]), pick: true}); return rows; }
+  const addr = b.direct !== false && typedAddress(q);
+  if (addr) rows.push({kind: 'go', label: `Go to ${q}`, sub: addr, url: addr, pick: true});
+  if (b.suggest !== false) for (const {l, u, score} of findLinks(q, addr ? 3 : 6))
+    rows.push({kind: 'link', label: l.title || hostOf(u), sub: u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), link: l,
+      pick: score >= 2 && q.length >= 2 && !/\s/.test(q) && !rows.some(r => r.pick)});   // one word that starts a link's name opens it
+  if (eng) rows.push({kind: 'search', label: `Search ${eng.name} for “${q}”`, url: engUrl(eng, q)});
+  return rows;
+}
+
+/* ---------- quick answers ---------- */
+const fmtNum = (v, p = 12) => (+v.toPrecision(p)).toLocaleString(undefined, {maximumFractionDigits: 10});
+const plainNum = (v, p = 12) => String(+v.toPrecision(p));
+/* A small calculator: + - * / ^ ( ), "15%", "15% of 240", "200 + 10%", sqrt, pi. No eval. */
+function calc(src) {
+  const s = src.replace(/^=/, '').toLowerCase().replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/×|(?<=[\d)]\s*)x(?=\s*[\d(.])/g, '*').replace(/÷/g, '/').replace(/\*\*/g, '^').replace(/\bof\b/g, '*');
+  const toks = [], rx = /\s*(\d+\.?\d*|\.\d+|sqrt|pi|[-+*/^%()])/y; let m, at = 0;
+  while (at < s.length && (m = rx.exec(s))) { toks.push(m[1]); at = rx.lastIndex; }
+  if (s.slice(at).trim() || toks.length < 2) return null;
+  let i = 0; const peek = () => toks[i], eat = t => toks[i] === t && ++i;
+  const primary = () => {
+    const t = toks[i++];
+    if (t === '(') { const v = expr(); if (!eat(')')) throw 0; return v; }
+    if (t === 'sqrt') return {v: Math.sqrt(postfix().v)};
+    if (t === 'pi') return {v: Math.PI};
+    if (t != null && /^[\d.]/.test(t)) return {v: parseFloat(t)};
+    throw 0;
+  };
+  const postfix = () => { const p = primary(); return eat('%') ? {v: p.v / 100, pct: true} : p; };
+  const power = () => { const a = postfix(); return eat('^') ? {v: a.v ** unary().v} : a; };
+  const unary = () => eat('-') ? {v: -unary().v} : eat('+') ? unary() : power();
+  const term = () => { let a = unary(); for (;;) { if (eat('*')) a = {v: a.v * unary().v}; else if (eat('/')) a = {v: a.v / unary().v}; else return a; } };
+  const expr = () => { let a = term(); for (;;) {
+    if (peek() === '+' || peek() === '-') { const op = toks[i++], b = term(); a = {v: b.pct ? a.v * (1 + (op === '+' ? b.v : -b.v)) : op === '+' ? a.v + b.v : a.v - b.v}; } else return a; } };
+  try { const r = expr(); return i === toks.length && Number.isFinite(r.v) ? r.v : null; } catch { return null; }
+}
+function calcAnswer(q) {
+  if (!q.startsWith('=')) {
+    if (!/\d/.test(q) || !/[-+*/^%x×÷()]|\bof\b|sqrt/i.test(q)) return null;
+    if (!/[+*^%x×÷()]|\bof\b|sqrt/i.test(q) && !/\s[-/]\s/.test(q)) return null;   // 2026-12-21, 12/21, 1-800-555: dates and numbers, not sums
+  }
+  const v = calc(q); if (v == null) return null;
+  return {label: '= ' + fmtNum(v), sub: q.replace(/^=\s*/, ''), copy: plainNum(v)};
+}
+const UNITS = (() => {
+  const u = {}, add = (dim, f, ...names) => names.forEach(n => u[n] = {dim, f, name: names[0]});
+  add('length', .001, 'mm', 'millimeter', 'millimetre'); add('length', .01, 'cm', 'centimeter', 'centimetre'); add('length', 1, 'm', 'meter', 'metre');
+  add('length', 1000, 'km', 'kilometer', 'kilometre', 'kms'); add('length', .0254, 'in', 'inch', 'inches', '"'); add('length', .3048, 'ft', 'foot', 'feet', "'");
+  add('length', .9144, 'yd', 'yard'); add('length', 1609.344, 'mi', 'mile'); add('length', 1852, 'nmi', 'nautical mile');
+  add('mass', 1e-6, 'mg', 'milligram'); add('mass', .001, 'g', 'gram', 'gm'); add('mass', 1, 'kg', 'kilogram', 'kilo'); add('mass', 1000, 't', 'tonne', 'metric ton');
+  add('mass', .028349523125, 'oz', 'ounce'); add('mass', .45359237, 'lb', 'pound', 'lbs'); add('mass', 6.35029318, 'st', 'stone');
+  add('volume', .001, 'ml', 'milliliter', 'millilitre'); add('volume', 1, 'l', 'liter', 'litre'); add('volume', .00492892159375, 'tsp', 'teaspoon');
+  add('volume', .01478676478125, 'tbsp', 'tablespoon'); add('volume', .0295735295625, 'fl oz', 'floz', 'fluid ounce'); add('volume', .2365882365, 'cup', 'cups');
+  add('volume', .473176473, 'pt', 'pint'); add('volume', .946352946, 'qt', 'quart'); add('volume', 3.785411784, 'gal', 'gallon');
+  add('speed', 1, 'm/s', 'meters per second'); add('speed', 1 / 3.6, 'km/h', 'kph', 'kmh', 'kilometers per hour'); add('speed', .44704, 'mph', 'miles per hour'); add('speed', 1852 / 3600, 'kn', 'knot', 'kt', 'kts');
+  add('data', 1, 'B', 'byte'); add('data', 1e3, 'KB', 'kb', 'kilobyte'); add('data', 1e6, 'MB', 'mb', 'megabyte'); add('data', 1e9, 'GB', 'gb', 'gigabyte'); add('data', 1e12, 'TB', 'tb', 'terabyte');
+  add('data', 1024, 'KiB', 'kib'); add('data', 1024 ** 2, 'MiB', 'mib'); add('data', 1024 ** 3, 'GiB', 'gib'); add('data', 1024 ** 4, 'TiB', 'tib');
+  add('time', .001, 'ms', 'millisecond'); add('time', 1, 's', 'sec', 'second', 'secs'); add('time', 60, 'min', 'minute', 'mins'); add('time', 3600, 'h', 'hour', 'hr', 'hrs');
+  add('time', 86400, 'days', 'day'); add('time', 604800, 'weeks', 'week', 'wk'); add('time', 31557600, 'years', 'year', 'yr');
+  add('temp', 0, '°C', 'c', 'celsius', 'centigrade'); add('temp', 0, '°F', 'f', 'fahrenheit'); add('temp', 0, 'K', 'k', 'kelvin');
+  return u;
+})();
+function unitOf(s) {
+  s = s.toLowerCase().replace(/°\s*/, '').replace(/\s+/g, ' ').trim();
+  return UNITS[s] || UNITS[s.replace(/s$/, '')] || UNITS[s.replace(/es$/, '')] || UNITS[s.toUpperCase()] || null;
+}
+function unitAnswer(q) {
+  const m = /^(-?(?:\d[\d,]*\.?\d*|\.\d+))\s*([a-z°"'][a-z°/ ]*?)\s+(?:in|to|as|into)\s+([a-z°"'][a-z°/ ]*?)\s*\??$/i.exec(q); if (!m) return null;
+  const n = parseFloat(m[1].replace(/,/g, '')), a = unitOf(m[2]), z = unitOf(m[3]);
+  if (!a || !z || a.dim !== z.dim || a === z) return null;
+  let v;
+  if (a.dim === 'temp') { const k = a.name === 'K' ? n : a.name === '°F' ? (n - 32) * 5 / 9 + 273.15 : n + 273.15; v = z.name === 'K' ? k : z.name === '°F' ? (k - 273.15) * 9 / 5 + 32 : k - 273.15; }
+  else v = n * a.f / z.f;
+  return {label: `${fmtNum(n)} ${a.name} = ${fmtNum(v, 6)} ${z.name}`, copy: plainNum(v, 6)};
+}
+/* Times in other places. Big cities come from the browser's own list of time zones (offline); other places
+   are looked up once with Open-Meteo's free place search, which gives their time zone, and kept for a month. */
+const TZ_WORDS = {utc: 'UTC', gmt: 'UTC', z: 'UTC', est: 'America/New_York', edt: 'America/New_York', et: 'America/New_York', eastern: 'America/New_York', nyc: 'America/New_York',
+  cst: 'America/Chicago', cdt: 'America/Chicago', ct: 'America/Chicago', central: 'America/Chicago', mst: 'America/Denver', mdt: 'America/Denver', mountain: 'America/Denver',
+  pst: 'America/Los_Angeles', pdt: 'America/Los_Angeles', pt: 'America/Los_Angeles', pacific: 'America/Los_Angeles', la: 'America/Los_Angeles', 'san francisco': 'America/Los_Angeles', seattle: 'America/Los_Angeles',
+  alaska: 'America/Anchorage', hawaii: 'Pacific/Honolulu', boston: 'America/New_York', washington: 'America/New_York', dc: 'America/New_York', atlanta: 'America/New_York', miami: 'America/New_York',
+  dallas: 'America/Chicago', houston: 'America/Chicago', uk: 'Europe/London', england: 'Europe/London', bst: 'Europe/London', cet: 'Europe/Paris', cest: 'Europe/Paris',
+  ist: 'Asia/Kolkata', india: 'Asia/Kolkata', mumbai: 'Asia/Kolkata', delhi: 'Asia/Kolkata', 'new delhi': 'Asia/Kolkata', bangalore: 'Asia/Kolkata', bengaluru: 'Asia/Kolkata',
+  jst: 'Asia/Tokyo', japan: 'Asia/Tokyo', beijing: 'Asia/Shanghai', china: 'Asia/Shanghai', aest: 'Australia/Sydney', munich: 'Europe/Berlin', germany: 'Europe/Berlin', france: 'Europe/Paris'};
+const localTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+let tzByCity = null;
+const titleCase = s => s.replace(/\s+/g, ' ').trim().replace(/(^|[\s-])(\p{L})/gu, (_, a, c) => a + c.toUpperCase());
+/* {tz, name} from what you typed, without the network; null if it needs a lookup */
+function placeTz(raw) {
+  const k = raw.toLowerCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim(); if (!k) return null;
+  if (/^(here|local|my time|home|me)$/.test(k)) return {tz: localTz(), name: 'here'};
+  for (const p of S.pages) for (const b of p.blocks) if (b.type === 'clocks') for (const z of b.zones || []) if (z.label && z.label.toLowerCase() === k) return {tz: z.tz || localTz(), name: z.label};
+  if (TZ_WORDS[k]) return {tz: TZ_WORDS[k], name: k.length <= 4 ? k.toUpperCase() : titleCase(k)};
+  if (!tzByCity) { tzByCity = new Map(); try { for (const z of Intl.supportedValuesOf('timeZone')) tzByCity.set(z.split('/').pop().replace(/_/g, ' ').toLowerCase(), z); } catch {} }
+  if (tzByCity.has(k)) return {tz: tzByCity.get(k), name: titleCase(k)};
+  if (k.includes('/') && validTz(raw.trim())) return {tz: raw.trim(), name: raw.trim()};
+  return cacheGet('tz:' + k, 30 * 864e5);
+}
+async function placeTzOnline(raw) {
+  const k = raw.toLowerCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim();
+  const j = JSON.parse(await fetchWithTimeout(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(k)}`, 5000));
+  const r = j.results?.[0]; if (!r?.timezone || !validTz(r.timezone)) return null;
+  const v = {tz: r.timezone, name: r.name}; cacheSet('tz:' + k, v); return v;
+}
+/* minutes the zone is ahead of UTC at that moment */
+function tzOffset(tz, d) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric'})
+    .formatToParts(d).map(x => [x.type, x.value]));
+  return (Date.UTC(+p.year, p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - Math.floor(d.getTime() / 1000) * 1000) / 60000;
+}
+/* today's date there, at that clock time */
+function wallTime(tz, hh, mm) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric'}).formatToParts(new Date()).map(x => [x.type, x.value]));
+  const base = Date.UTC(+p.year, p.month - 1, +p.day, hh, mm); let t = base - tzOffset(tz, new Date(base)) * 60000; t = base - tzOffset(tz, new Date(t)) * 60000;
+  return new Date(t);
+}
+const TIME_RX = String.raw`(?:\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\d{1,2}:\d{2}|noon|midnight)`;
+function parseWhen(s) {
+  s = s.toLowerCase().replace(/\./g, '').replace(/\s+/g, '');
+  if (s === 'noon') return [12, 0]; if (s === 'midnight') return [0, 0];
+  const m = /^(\d{1,2})(?::(\d{2}))?(am|pm)?$/.exec(s); if (!m) return null;
+  let hh = +m[1]; const mm = +(m[2] || 0); if (hh > 23 || mm > 59 || (m[3] && (hh < 1 || hh > 12))) return null;
+  if (m[3] === 'pm' && hh < 12) hh += 12; if (m[3] === 'am' && hh === 12) hh = 0;
+  return [hh, mm];
+}
+function timeAnswer(q) {
+  let m, when = null, from = null, to;
+  if ((m = /^(?:what(?:'s| is) )?(?:the )?(?:current )?time(?: is it)?(?: now)? in (.+?)\??$/i.exec(q))) to = m[1];
+  else if ((m = new RegExp(`^(${TIME_RX})\\s+(?:in|to)\\s+(.+?)\\??$`, 'i').exec(q))) { when = m[1]; to = m[2]; }
+  else if ((m = new RegExp(`^(${TIME_RX})\\s+(.+?)\\s+(?:in|to)\\s+(.+?)\\??$`, 'i').exec(q))) { when = m[1]; from = m[2]; to = m[3]; }
+  else return null;
+  const hm = when ? parseWhen(when) : null; if (when && !hm) return null;
+  const answer = (A, B) => {
+    const tzA = A ? A.tz : localTz(), d = hm ? wallTime(tzA, ...hm) : new Date();
+    const day = tz => d.toLocaleDateString(undefined, {weekday: 'short', timeZone: tz}), tB = fmtClock(d, {tz: B.tz});
+    if (!hm) return {label: `${tB} in ${B.name}`, sub: d.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric', timeZone: B.tz}), copy: tB};
+    const other = day(B.tz) !== day(tzA) ? ` (${day(B.tz)})` : '';
+    return {label: `${fmtClock(d, {tz: tzA})} ${A && A.name !== 'here' ? 'in ' + A.name : 'here'} = ${tB}${other} ${B.name === 'here' ? 'here' : 'in ' + B.name}`, copy: tB};
+  };
+  const A = from ? placeTz(from) : null, B = placeTz(to);
+  if ((!from || A) && B) return answer(A, B);
+  const q0 = q, need = [!B && to, from && !A && from].filter(Boolean);
+  return {label: `Looking up ${need.map(n => `“${titleCase(n)}”`).join(' and ')}…`, later: (async () => {
+    await new Promise(r => setTimeout(r, 400)); if (SUG.q !== q0) return null;   // still typing
+    try { const a = from ? A || await placeTzOnline(from) : null, b = B || await placeTzOnline(to); return (!from || a) && b ? answer(a, b) : null; } catch { return null; }
+  })()};
+}
+function quickAnswer(q) {
+  q = q.trim(); if (!q || q.length > 80) return null;
+  let r = null; try { r = timeAnswer(q) || unitAnswer(q) || calcAnswer(q); } catch { r = null; }
+  return r && Object.assign({kind: 'answer'}, r);
+}
+
+/* ---------- the suggestion list ---------- */
+const SUG = {el: null, inp: null, b: null, rows: [], i: -1, q: ''};
+const sugOpen = () => !!SUG.inp && !!SUG.el?.classList.contains('show');
+function sugClose() { SUG.el?.classList.remove('show'); SUG.inp?.setAttribute('aria-expanded', 'false'); SUG.inp = null; SUG.rows = []; SUG.q = ''; }
+function sugUpdate(b, inp) {
+  const q = inp.value.trim(); if (!q) { sugClose(); return; }
+  const rows = launchRows(b, q); let i = rows.findIndex(r => r.pick); if (i < 0) i = rows.length - 1;
+  const ans = b.suggest !== false ? quickAnswer(q) : null;
+  if (ans) { rows.unshift(ans); i++; }
+  Object.assign(SUG, {b, inp, rows, i, q});
+  if (ans?.later) ans.later.then(r => {
+    if (SUG.inp !== inp || SUG.q !== q || SUG.rows[0] !== ans) return;
+    if (r) Object.assign(ans, r, {later: null}); else { SUG.rows.shift(); SUG.i--; }
+    sugDraw();
+  });
+  sugDraw();
+}
+function sugIcon(r) {
+  const box = h('span', {class: 'si'});
+  if (r.kind === 'answer') box.textContent = '=';
+  else if (r.kind === 'link') {
+    const u = safeUrl(r.link.url), host = hostOf(u), v = r.link.icon ? safeUrl(r.link.icon) : ICONS[host];
+    if (v && (r.link.icon || v.startsWith('data:'))) box.append(h('img', {src: v, alt: ''}));
+    else { box.classList.add('lt'); box.style.background = colorFor(host || r.label); box.textContent = (r.label || '?').trim().charAt(0).toUpperCase(); }
+  } else box.append(ico(r.kind === 'go' ? 'open' : 'search'));
+  return box;
+}
+function sugDraw() {
+  const el = SUG.el ||= document.body.appendChild(h('div', {id: 'suggest', role: 'listbox', 'aria-label': 'Suggestions'})), {inp, rows} = SUG;
+  /* a plain "Search Google for …" on its own isn't worth a list */
+  if (!inp || !inp.isConnected || !rows.some(r => r.kind !== 'search' || r.pick)) { el.classList.remove('show'); inp?.setAttribute('aria-expanded', 'false'); return; }
+  el.replaceChildren(...rows.map((r, k) => h('div', {class: 'sg ' + r.kind + (k === SUG.i ? ' on' : ''), role: 'option', id: 'sg-' + k, 'aria-selected': String(k === SUG.i),
+      onmousedown: e => e.preventDefault(),
+      onmousemove: () => { if (SUG.i !== k) { SUG.i = k; $$('.sg', el).forEach((x, j) => { x.classList.toggle('on', j === k); x.setAttribute('aria-selected', String(j === k)); }); } },
+      onclick: e => sugRun(r, e.ctrlKey || e.metaKey), onauxclick: e => { if (e.button === 1) sugRun(r, true); }},
+    sugIcon(r), h('div', {class: 'sgt'}, h('div', {class: 'sgl'}, r.label), r.sub ? h('div', {class: 'sgs'}, r.sub) : null),
+    r.kind === 'answer' && r.copy ? h('span', {class: 'sgk'}, 'Click to copy') : null)));
+  const rc = inp.getBoundingClientRect(), w = Math.min(Math.max(rc.width, 340), innerWidth - 16);
+  Object.assign(el.style, {left: Math.max(8, Math.min(rc.left, innerWidth - w - 8)) + 'px', top: rc.bottom + 6 + 'px', width: w + 'px', maxHeight: Math.max(120, innerHeight - rc.bottom - 16) + 'px'});
+  el.classList.add('show'); inp.setAttribute('aria-expanded', 'true'); inp.setAttribute('aria-activedescendant', 'sg-' + SUG.i);
+}
+function sugMove(d) { const n = SUG.rows.length; if (!n) return; SUG.i = (SUG.i + d + n) % n; sugDraw(); $('#suggest .sg.on')?.scrollIntoView({block: 'nearest'}); }
+function sugRun(r, newTab) {
+  if (!r) return;
+  if (r.kind === 'answer') { if (r.copy) navigator.clipboard?.writeText(r.copy).then(() => toast('Copied ' + r.copy), () => toast(r.copy)); return; }
+  sugClose();
+  if (r.link) openLink(r.link, newTab); else if (r.url) openUrl(r.url, newTab);
+}
+addEventListener('resize', () => sugOpen() && sugDraw());
+addEventListener('scroll', () => sugOpen() && sugDraw(), true);
+
 /* Pull URLs (and titles when the browser supplies them) out of a drag or paste */
 function linksFromDataTransfer(dt) {
   const out = [];
@@ -2777,7 +3034,9 @@ function settingsDialog() {
       fld('Page title', h('input', {type: 'text', value: st.title, oninput: e => { st.title = e.target.value; live(); }}))),
     fld('Accent color', h('div', {class: 'row', style: {justifyContent: 'flex-start'}}, sw, custom)),
     h('div', {class: 'row'},
-      fld('Layout', h('button', {type: 'button', class: 'btn', onclick: () => { compact(page()); commit(); toast('Closed the gaps on this page'); }}, 'Tidy this page (close gaps)')),
+      fld('Layout', h('div', {class: 'row', style: {flexWrap: 'wrap', justifyContent: 'flex-start'}},
+        h('button', {type: 'button', class: 'btn', onclick: () => { compact(page()); commit(); toast('Closed the gaps on this page'); }}, 'Tidy this page (close gaps)'),
+        h('button', {type: 'button', class: 'btn', title: 'Keeps the settings changed so far', onclick: () => { apply(); newPageDialog(); }}, 'Add a page…'))),
       fld('Header', h('select', {onchange: e => { st.header = e.target.value; st.greeting = st.header === 'greeting'; live(); }}, (() => { const cur = st.header || (st.greeting ? 'greeting' : 'title');
         return [['greeting', 'Greeting + date and time'], ['title', 'Page title + date and time'], ['clock', 'Date and time only (large)']].map(([v, l]) => h('option', {value: v, selected: cur === v}, l)); })()))),
     h('div', {class: 'row'},
@@ -3108,6 +3367,155 @@ async function applyUpdate(latest) {
   }
 }
 
+/* City search for the weather block (and the welcome window): Open-Meteo's free place search */
+function placeFinder(b, onpick) {
+  const q = h('input', {type: 'text', value: b.place || '', placeholder: 'City, e.g. Denver', 'aria-label': 'City'});
+  const res = h('div', {class: 'msg-muted'}, b.lat != null ? `Current: ${b.place} (${(+b.lat).toFixed(3)}, ${(+b.lon).toFixed(3)})` : '');
+  const look = async () => {
+    const name = q.value.split(',')[0].trim(); if (!name) return;
+    res.textContent = 'Looking up…';
+    try { const j = JSON.parse(await fetchWithTimeout(`https://geocoding-api.open-meteo.com/v1/search?count=5&name=${encodeURIComponent(name)}`));
+      res.innerHTML = ''; if (!j.results?.length) { res.textContent = 'No match.'; return; }
+      j.results.forEach(r => res.append(h('button', {type: 'button', class: 'chip', style: {margin: '2px'}, onclick: () => {
+        b.lat = r.latitude; b.lon = r.longitude; b.place = [r.name, r.admin1, r.country_code].filter(Boolean).join(', '); q.value = b.place; res.textContent = 'Selected: ' + b.place; onpick?.(); }}, [r.name, r.admin1, r.country_code].filter(Boolean).join(', '))));
+    } catch { res.textContent = 'Lookup failed.'; }
+  };
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); look(); } });
+  return [fld('Location', h('div', {class: 'row'}, q, h('button', {type: 'button', class: 'btn', onclick: look}, 'Look up'))), res];
+}
+
+/* ===================================================================
+   READY-MADE PAGES — starting layouts for a new page (or a new file, in the welcome window).
+   Built fresh each time with new IDs; nothing here is stored until you pick one.
+   =================================================================== */
+const ENGINES = {google: ['Google', 'https://www.google.com/search?q=%s'], bing: ['Bing', 'https://www.bing.com/search?q=%s'], ddg: ['DuckDuckGo', 'https://duckduckgo.com/?q=%s'],
+  claude: ['Claude', 'https://claude.ai/new?q=%s'], youtube: ['YouTube', 'https://www.youtube.com/results?search_query=%s'], wiki: ['Wikipedia', 'https://en.wikipedia.org/w/index.php?search=%s'],
+  learn: ['MS Learn', 'https://learn.microsoft.com/en-us/search/?terms=%s'], github: ['GitHub', 'https://github.com/search?q=%s'], so: ['Stack Overflow', 'https://stackoverflow.com/search?q=%s'],
+  amazon: ['Amazon', 'https://www.amazon.com/s?k=%s'], maps: ['Maps', 'https://www.google.com/maps/search/%s']};
+const SITES = {gmail: ['Gmail', 'https://mail.google.com/'], outlook: ['Outlook', 'https://outlook.live.com/'], calendar: ['Calendar', 'https://calendar.google.com/'],
+  youtube: ['YouTube', 'https://www.youtube.com/'], wiki: ['Wikipedia', 'https://www.wikipedia.org/'], claude: ['Claude', 'https://claude.ai/'], m365: ['Microsoft 365', 'https://www.office.com/'],
+  teams: ['Teams', 'https://teams.microsoft.com/'], onedrive: ['OneDrive', 'https://onedrive.live.com/'], linkedin: ['LinkedIn', 'https://www.linkedin.com/'], github: ['GitHub', 'https://github.com/'],
+  workmail: ['Outlook', 'https://outlook.office.com/mail/'], drive: ['Google Drive', 'https://drive.google.com/'], docs: ['Google Docs', 'https://docs.google.com/'],
+  translate: ['Translate', 'https://translate.google.com/'], maps: ['Maps', 'https://www.google.com/maps'], netflix: ['Netflix', 'https://www.netflix.com/'], spotify: ['Spotify', 'https://open.spotify.com/'],
+  amazon: ['Amazon', 'https://www.amazon.com/'], bbc: ['BBC News', 'https://www.bbc.com/news'], reuters: ['Reuters', 'https://www.reuters.com/'], ap: ['AP News', 'https://apnews.com/'], guardian: ['The Guardian', 'https://www.theguardian.com/']};
+const LAYOUTS = {
+  everyday: {name: 'Everyday', desc: 'Search, links for home and work, clocks, notes, events, weather, a quote and On this day.', blocks: [
+    ['search', 6, {engines: ['google', 'bing', 'ddg', 'claude', 'youtube', 'wiki']}], ['clocks', 3, {zones: [{label: 'Local', tz: ''}, {label: 'UTC', tz: 'UTC'}, {label: 'London', tz: 'Europe/London'}]}],
+    ['quote', 3], ['links', 3, {title: 'Everyday', view: 'grid', sites: ['gmail', 'outlook', 'calendar', 'youtube', 'wiki', 'claude']}],
+    ['links', 3, {title: 'Work', sites: ['m365', 'teams', 'onedrive', 'linkedin', 'github']}], ['notes', 3, {text: 'Jot anything here. It saves into the file.'}],
+    ['events', 3], ['weather', 3], ['history', 6]]},
+  work: {name: 'Work', desc: 'Search for work, your work apps, a to-do list, notes, clocks for other offices and your calendar dates.', blocks: [
+    ['search', 6, {engines: ['google', 'bing', 'learn', 'github', 'so', 'claude']}], ['clocks', 3, {zones: [{label: 'Local', tz: ''}, {label: 'New York', tz: 'America/New_York'}, {label: 'London', tz: 'Europe/London'}, {label: 'UTC', tz: 'UTC'}]}],
+    ['weather', 3], ['links', 3, {title: 'Work', sites: ['m365', 'workmail', 'teams', 'onedrive', 'linkedin']}],
+    ['links', 3, {title: 'Tools', view: 'grid', sites: ['github', 'claude', 'drive', 'docs', 'translate', 'maps']}], ['todo', 3, {title: 'To do'}],
+    ['notes', 3, {title: 'Meeting notes'}], ['events', 6, {title: 'Coming up'}]]},
+  home: {name: 'Home', desc: 'Everyday sites, news, birthdays and dates, a shopping list, weather, a quote and On this day.', blocks: [
+    ['search', 6, {engines: ['google', 'youtube', 'wiki', 'amazon', 'maps']}], ['weather', 3], ['quote', 3],
+    ['links', 3, {title: 'Everyday', view: 'grid', sites: ['gmail', 'calendar', 'youtube', 'netflix', 'spotify', 'amazon']}],
+    ['links', 3, {title: 'News', sites: ['bbc', 'reuters', 'ap', 'guardian']}], ['events', 3, {title: 'Birthdays & dates'}], ['todo', 3, {title: 'Shopping list'}],
+    ['notes', 6], ['history', 6]]},
+  minimal: {name: 'Minimal', desc: 'Just a search box and your favorite sites, centered. Add more any time.', blocks: [
+    ['search', 6, {x: 3, engines: ['google', 'bing', 'ddg', 'youtube']}], ['links', 6, {x: 3, title: 'Favorites', view: 'grid', sites: ['gmail', 'youtube', 'wiki', 'claude', 'calendar', 'maps', 'amazon', 'github']}]]}
+};
+function makePage(key, name) {
+  const pg = {id: uid(), name: name || LAYOUTS[key].name, blocks: []}; let y = 0;
+  for (const [type, w, opt = {}] of LAYOUTS[key].blocks) {
+    const {engines, sites, x, ...rest} = opt;
+    const b = Object.assign({id: uid(), type}, TYPES[type].make(), rest, {span: w});
+    if (engines) b.engines = engines.map(k => ({name: ENGINES[k][0], url: ENGINES[k][1]}));
+    if (sites) b.items = sites.map(k => ({id: uid(), title: SITES[k][0], url: SITES[k][1]}));
+    if (x != null) { b.pos = {x, y, w, h: estimateH(b, w)}; y += b.pos.h; }
+    pg.blocks.push(b);
+  }
+  layoutMissing(pg, GC); return pg;
+}
+const layoutCards = (choices, cur, onpick) => {
+  const grid = h('div', {class: 'typegrid', role: 'radiogroup'});
+  grid.append(...choices.map(([k, name, desc]) => h('button', {type: 'button', class: 'typecard' + (k === cur ? ' on' : ''), role: 'radio', 'aria-checked': String(k === cur), onclick: e => {
+    $$('.typecard', grid).forEach(c => { c.classList.toggle('on', c === e.currentTarget); c.setAttribute('aria-checked', String(c === e.currentTarget)); }); onpick(k); }}, h('b', {}, name), h('span', {}, desc))));
+  return grid;
+};
+function newPageDialog() {
+  let pick = '', named = false;
+  const name = h('input', {type: 'text', value: 'Page ' + (S.pages.length + 1), oninput: () => named = true});
+  const cards = layoutCards([['', 'Blank', 'An empty page to fill with your own blocks.'], ...Object.entries(LAYOUTS).map(([k, l]) => [k, l.name, l.desc])], '',
+    k => { pick = k; if (!named) name.value = k ? LAYOUTS[k].name : 'Page ' + (S.pages.length + 1); });
+  modal('New page', [fld('Start from', cards), fld('Page name', name)], [
+    h('button', {class: 'btn', onclick: closeModal}, 'Cancel'),
+    h('button', {class: 'btn primary', onclick: () => {
+      const n = name.value.trim() || (pick ? LAYOUTS[pick].name : 'Page ' + (S.pages.length + 1));
+      S.pages.push(pick ? makePage(pick, n) : {id: uid(), name: n, blocks: []}); pageIdx = S.pages.length - 1; localStorage.setItem(LS.page, pageIdx);
+      closeModal(); commit(); toast(`Added the page “${n}”`); }}, 'Add page')], {wide: true});
+}
+
+/* ===================================================================
+   WELCOME — opens once on a new copy of LaunchPad (a file that has never been saved),
+   and again from Help. On a new copy the chosen layout replaces the starter page;
+   on a page in use it is added as a new page, so nothing of yours is replaced.
+   =================================================================== */
+const WELCOME_KEY = 'hp-welcome:' + location.pathname;
+const freshFile = () => S.meta?.rev === 'template' && !S.meta.savedAt;
+function maybeWelcome() {
+  if (freshFile() && !dirty && !staleDraft && !modalOpen() && !localStorage.getItem(WELCOME_KEY)) welcome();
+}
+function welcome() {
+  const fresh = freshFile(), orig = JSON.stringify(S.pages), origIdx = pageIdx;
+  let step = 0, layout = '', applied = '';
+  const seen = () => { try { localStorage.setItem(WELCOME_KEY, '1'); } catch {} };
+  const setLayout = () => {
+    if (layout === applied) return;
+    S.pages = JSON.parse(orig); pageIdx = origIdx;
+    if (layout && fresh) { S.pages = [makePage(layout, 'Home')]; pageIdx = 0; }
+    else if (layout) { S.pages.push(makePage(layout)); pageIdx = S.pages.length - 1; }
+    applied = layout; localStorage.setItem(LS.page, pageIdx); commit();
+  };
+  const finish = then => { seen(); closeModal(); render(); then?.(); };   // each choice was already kept as it was made
+  const steps = [
+    () => ['Welcome to LaunchPad', [
+      h('p', {style: {margin: 0}}, fresh ? 'Your start page lives in this one file: links, notes and settings are saved inside it. Three quick steps, and you can change everything later.'
+        : 'Pick a ready-made page to add, or keep your pages as they are.'),
+      fld(fresh ? 'Choose a starting layout' : 'Add a ready-made page', layoutCards([
+        ['', fresh ? 'Everyday' : 'Keep my pages', fresh ? LAYOUTS.everyday.desc + ' (the page behind this window)' : 'Don’t add anything.'],
+        ...Object.entries(LAYOUTS).filter(([k]) => !fresh || k !== 'everyday').map(([k, l]) => [k, l.name, l.desc])], layout, k => { layout = k; setLayout(); }))]],
+    () => {
+      const st = S.settings, srch = page().blocks.find(b => b.type === 'search'), wx = page().blocks.find(b => b.type === 'weather');
+      const eng = srch && srch.engines.length > 1 ? fld('Main search engine', h('select', {onchange: e => {
+        const i = +e.target.value, [en] = srch.engines.splice(i, 1); srch.engines.unshift(en); srch.current = 0; markDirty(); render(); show(); }},
+        srch.engines.map((en, i) => h('option', {value: i, selected: i === (srch.current || 0)}, en.name))), 'You can always switch with the buttons under the box, or a shortcut code like “yt cats”.') : null;
+      const sw = h('div', {class: 'swatches'}, ACCENTS.map(c => h('button', {type: 'button', class: 'sw' + (st.accent === c ? ' on' : ''), style: {background: c}, title: c, 'aria-label': 'Accent ' + c, onclick: e => {
+        st.accent = c; $$('.sw', sw).forEach(x => x.classList.toggle('on', x === e.currentTarget)); applyTheme(); markDirty(); }})));
+      return ['Make it yours', [eng,
+        wx ? h('div', {style: {display: 'flex', flexDirection: 'column', gap: '8px'}}, ...placeFinder(wx, () => { markDirty(); render(); }),
+          fld('Units', h('select', {onchange: e => { wx.units = e.target.value; markDirty(); render(); }}, h('option', {value: 'F', selected: wx.units !== 'C'}, '°F, mph'), h('option', {value: 'C', selected: wx.units === 'C'}, '°C, km/h')))) : null,
+        h('div', {class: 'row'},
+          fld('Theme', h('select', {onchange: e => { st.theme = e.target.value; applyTheme(); markDirty(); }}, ['auto', 'dark', 'light'].map(v => h('option', {value: v, selected: st.theme === v}, v === 'auto' ? 'Match my computer' : v[0].toUpperCase() + v.slice(1))))),
+          fld('Open links in', h('select', {onchange: e => { st.newTab = e.target.value === '1'; markDirty(); render(); }}, h('option', {value: '0', selected: !st.newTab}, 'The same tab'), h('option', {value: '1', selected: !!st.newTab}, 'A new tab')))),
+        fld('Accent color', sw)]];
+    },
+    () => ['Bring in your links', [
+      h('p', {style: {margin: 0}}, 'Import your browser’s bookmarks: each folder becomes a block on a new page called “Imported”.'),
+      h('div', {class: 'row', style: {flexWrap: 'wrap', justifyContent: 'flex-start'}},
+        h('button', {type: 'button', class: 'btn', onclick: () => finish(importExportedBookmarks)}, 'Import an exported bookmarks file…'),
+        h('button', {type: 'button', class: 'btn', onclick: () => finish(importBookmarks)}, 'Import from Chrome or Edge…')),
+      FSA && !fileHandle ? [h('p', {style: {margin: '6px 0 0'}}, 'So your changes save into this file, link it once in each browser you use. Keep the file in OneDrive or another synced folder to use it on several computers.'),
+        h('div', {}, h('button', {type: 'button', class: 'btn', onclick: () => finish(async () => { if (await linkFile()) { hideBanner(); saveToFile({interactive: false}); toast('Linked — changes save to ' + fileHandle.name); } })}, 'Link this file…'))] : null,
+      h('div', {class: 'sect'}, 'Handy to know'),
+      h('ul', {style: {margin: 0, paddingLeft: '20px', lineHeight: 1.7}},
+        h('li', {}, 'In the search box, type the start of a link’s name and press Enter to open it.'),
+        h('li', {}, 'Type a code and a space to search one site: ', h('code', {}, 'yt cats'), ', ', h('code', {}, 'w moon landing'), '.'),
+        h('li', {}, 'Get quick answers: ', h('code', {}, '15% of 240'), ', ', h('code', {}, '5 km in miles'), ', ', h('code', {}, 'time in Tokyo'), '.'),
+        h('li', {}, 'Press ', h('span', {class: 'kbd'}, 'E'), ' to move, resize and add blocks, and ', h('span', {class: 'kbd'}, '?'), ' for help.'))]]
+  ];
+  const show = () => {
+    const [title, body] = steps[step]();
+    modal(title, [h('p', {class: 'wstep'}, `Step ${step + 1} of ${steps.length}`), ...body], [
+      step ? h('button', {class: 'btn left', onclick: () => { step--; show(); }}, 'Back') : h('button', {class: 'btn left', onclick: () => finish()}, 'Skip'),
+      step < steps.length - 1 ? h('button', {class: 'btn primary', onclick: () => { step++; show(); }}, 'Next') : h('button', {class: 'btn primary', onclick: () => finish()}, 'Done')
+    ], {wide: true, onClose: seen});
+  };
+  show();
+}
+
 function helpDialog() {
   const k = s => h('span', {class: 'kbd'}, s);
   modal('Help', h('div', {class: 'help'},
@@ -3115,8 +3523,17 @@ function helpDialog() {
     h('ul', {}, h('li', {}, 'Paste a URL anywhere on the page (Ctrl+V) to open quick add. Several URLs at once work too.'),
       h('li', {}, 'Drag a link, or the address-bar icon, from another tab onto a block.'),
       h('li', {}, 'Names come from the address. Set a relay in Settings to fetch real page titles. You can edit any name.')),
+    h('div', {class: 'sect'}, 'Search box'),
+    h('ul', {}, h('li', {}, 'Type the start of a link’s name (', h('code', {}, 'onedr'), ') and press ', k('Enter'), ' to open it. Use ', k('↑'), ' ', k('↓'), ' to pick another line; ', k('Ctrl+Enter'), ' opens it in a new tab.'),
+      h('li', {}, 'Type a web address (', h('code', {}, 'github.com'), ') to go straight there.'),
+      h('li', {}, 'Search one site with its code and a space: ', h('code', {}, 'yt cats'), ', ', h('code', {}, 'w moon'), ', ', h('code', {}, 'gh launchpad'), '. Change the codes in the search box’s settings.'),
+      (() => { const b = allBlocksOf('search')[0]; if (!b) return null; const c = engineCodes(b); const list = b.engines.map((en, i) => c[i] ? `${c[i]} = ${en.name}` : null).filter(Boolean);
+        return list.length ? h('li', {}, 'Your codes: ' + list.join(' · ')) : null; })(),
+      h('li', {}, 'Quick answers appear as you type; click one to copy it: ', h('code', {}, '15% of 240'), ', ', h('code', {}, '(3+4)*2'), ', ', h('code', {}, '5 km in miles'), ', ',
+        h('code', {}, '70 f to c'), ', ', h('code', {}, '2 cups in ml'), ', ', h('code', {}, 'time in Tokyo'), ', ', h('code', {}, '3pm London in New York'), '.')),
     h('div', {class: 'sect'}, 'Layout'),
     h('p', {}, 'Press ', h('span', {class: 'kbd'}, 'E'), ' for edit mode. Drag a block by its header to place it anywhere on the 12-column grid; drag the bottom-right corner to resize. Blocks in the way are pushed down. Settings → Tidy closes leftover gaps.'),
+    h('p', {}, 'In edit mode, ', h('b', {}, '+ Page'), ' adds a blank page or a ready-made one: Everyday, Work, Home or Minimal.'),
     h('div', {class: 'sect'}, 'Upcoming events'),
     h('p', {}, 'Add an “Upcoming events” block for birthdays, anniversaries, holidays and reminders. Click any row to edit it; the ✓ on reminders checks them off. The list icon on the block shows every event and lets you paste many at once.'),
     h('div', {class: 'sect'}, 'Quote & On this day'),
@@ -3134,8 +3551,9 @@ function helpDialog() {
     h('p', {}, h('b', {}, 'Web widget'), ' frames a page (use the site’s embed link). ', h('b', {}, 'HTML snippet'), ' runs a pasted embed code in a locked sandbox.'),
     h('div', {class: 'sect'}, 'Set as your home page'),
     h('p', {}, 'Open the file, copy the ', h('code', {}, 'file:///…'), ' address, and paste it into your browser’s “On startup → Open specific pages” and Home button settings. To use it on new tabs, use a “custom new tab” extension that points to the file.')
-  ), [h('button', {class: 'btn primary', onclick: closeModal}, 'Got it')]);
+  ), [h('button', {class: 'btn left', onclick: () => { closeModal(); welcome(); }}, 'Show the welcome again'), h('button', {class: 'btn primary', onclick: closeModal}, 'Got it')]);
 }
+const allBlocksOf = type => S.pages.flatMap(p => p.blocks.filter(b => b.type === type));
 
 /* ===================================================================
    GLOBAL EVENTS
@@ -3237,6 +3655,7 @@ setTimeout(() => { if (!S.settings.favicons) return;
     h('button', {class: 'btn sm primary', onclick: () => { S = normalize(staleDraft.config); staleDraft = null; hideBanner(); commit(); }}, 'Restore them')]);
   else if (dirty && fileHandle && S.settings.autosave) saveToFile({interactive: false});
   if (!FSA && !localStorage.getItem('hp-fsa-note')) { localStorage.setItem('hp-fsa-note', 1); showBanner('This browser can’t save into the file. Changes stay in this browser until you use Download copy. For one-click sync, open the page in Edge or Chrome.'); }
+  maybeWelcome();
 })();
 </script>
 </body>
